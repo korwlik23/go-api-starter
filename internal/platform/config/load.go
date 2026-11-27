@@ -170,6 +170,30 @@ func Load(lookup LookupFunc) (Config, error) {
 	if cfg.Media.StorageRoot, err = optionalStringValue(lookup, "MEDIA_STORAGE_ROOT"); err != nil {
 		return Config{}, err
 	}
+	if cfg.Mail.Driver, err = defaultStringValue(lookup, "MAIL_DRIVER", "local"); err != nil {
+		return Config{}, err
+	}
+	if cfg.Mail.LocalRoot, err = defaultStringValue(lookup, "MAIL_LOCAL_ROOT", "./var/mail"); err != nil {
+		return Config{}, err
+	}
+	if cfg.Mail.SMTP.Host, err = optionalStringValue(lookup, "MAIL_SMTP_HOST"); err != nil {
+		return Config{}, err
+	}
+	if cfg.Mail.SMTP.Port, err = defaultIntValue(lookup, "MAIL_SMTP_PORT", 587); err != nil {
+		return Config{}, err
+	}
+	if cfg.Mail.SMTP.Username, err = optionalStringValue(lookup, "MAIL_SMTP_USERNAME"); err != nil {
+		return Config{}, err
+	}
+	if cfg.Mail.SMTP.Password, err = optionalRawValue(lookup, "MAIL_SMTP_PASSWORD"); err != nil {
+		return Config{}, err
+	}
+	if cfg.Mail.SMTP.From, err = optionalStringValue(lookup, "MAIL_FROM"); err != nil {
+		return Config{}, err
+	}
+	if cfg.Mail.SMTP.TLSMode, err = defaultStringValue(lookup, "MAIL_TLS_MODE", "starttls"); err != nil {
+		return Config{}, err
+	}
 	if cfg.RateLimits.Baseline, err = rateLimitValue(lookup, "RATE_LIMIT_BASELINE_CAPACITY", "RATE_LIMIT_BASELINE_WINDOW"); err != nil {
 		return Config{}, err
 	}
@@ -221,6 +245,34 @@ func optionalStringValue(lookup LookupFunc, key string) (string, error) {
 		return "", nil
 	}
 	return strings.TrimSpace(value), nil
+}
+
+func defaultStringValue(lookup LookupFunc, key, fallback string) (string, error) {
+	value, ok := lookup(key)
+	if !ok || strings.TrimSpace(value) == "" {
+		return fallback, nil
+	}
+	return strings.TrimSpace(value), nil
+}
+
+func optionalRawValue(lookup LookupFunc, key string) (string, error) {
+	value, ok := lookup(key)
+	if !ok {
+		return "", nil
+	}
+	return value, nil
+}
+
+func defaultIntValue(lookup LookupFunc, key string, fallback int) (int, error) {
+	value, ok := lookup(key)
+	if !ok || strings.TrimSpace(value) == "" {
+		return fallback, nil
+	}
+	parsed, parseErr := strconv.Atoi(strings.TrimSpace(value))
+	if parseErr != nil {
+		return 0, invalidKeyError(key, "must be an integer")
+	}
+	return parsed, nil
 }
 
 func rawValue(lookup LookupFunc, key string) (string, error) {

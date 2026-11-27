@@ -21,6 +21,7 @@ type Config struct {
 	Localization   LocalizationConfig
 	Publishing     PublishingConfig
 	Media          MediaConfig
+	Mail           MailConfig
 	RateLimits     RateLimitsConfig
 	Redis          RedisConfig
 }
@@ -110,6 +111,21 @@ type PublishingConfig struct {
 // media application contract.
 type MediaConfig struct {
 	StorageRoot string
+}
+
+type MailConfig struct {
+	Driver    string
+	LocalRoot string
+	SMTP      SMTPMailConfig
+}
+
+type SMTPMailConfig struct {
+	Host     string
+	Port     int
+	Username string
+	Password string
+	From     string
+	TLSMode  string
 }
 
 type RateLimitConfig struct {

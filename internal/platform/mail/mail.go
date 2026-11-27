@@ -29,7 +29,7 @@ type Message struct {
 
 func (message Message) Validate() error {
 	address, err := mail.ParseAddress(strings.TrimSpace(message.To))
-	if err != nil || address.Address != strings.TrimSpace(message.To) || strings.TrimSpace(message.Subject) == "" || strings.TrimSpace(message.Text) == "" || len(message.Subject) > 255 || len(message.Text) > 1<<20 {
+	if err != nil || address.Address != strings.TrimSpace(message.To) || strings.TrimSpace(message.Subject) == "" || strings.TrimSpace(message.Text) == "" || len(message.Subject) > 255 || len(message.Text) > 1<<20 || strings.ContainsAny(message.Subject, "\r\n\x00") {
 		return ErrInvalidMessage
 	}
 	return nil

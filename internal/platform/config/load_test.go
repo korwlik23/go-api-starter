@@ -106,6 +106,8 @@ func TestA2(t *testing.T) {
 	require.Equal(t, "th", cfg.Localization.DefaultLocale)
 	require.Empty(t, cfg.Publishing.PublicAccountID)
 	require.Empty(t, cfg.Media.StorageRoot)
+	require.Equal(t, "local", cfg.Mail.Driver)
+	require.Equal(t, "./var/mail", cfg.Mail.LocalRoot)
 	require.Equal(t, 120, cfg.RateLimits.Baseline.Capacity)
 	require.Equal(t, time.Minute, cfg.RateLimits.Baseline.Window)
 	require.False(t, cfg.Redis.Enabled)
@@ -116,6 +118,13 @@ func TestA2(t *testing.T) {
 	values["TOTP_ENCRYPTION_KEYS_B64"] = "  1:ERERERERERERERERERERERERERERERERERERERERERE=  "
 	values["DB_PASSWORD"] = "  database-password  "
 	values["REDIS_PASSWORD"] = "  redis-password  "
+	values["MAIL_DRIVER"] = "smtp"
+	values["MAIL_SMTP_HOST"] = "smtp.example.test"
+	values["MAIL_SMTP_PORT"] = "465"
+	values["MAIL_SMTP_USERNAME"] = "mailer"
+	values["MAIL_SMTP_PASSWORD"] = "  smtp-password  "
+	values["MAIL_FROM"] = "Starter <no-reply@example.test>"
+	values["MAIL_TLS_MODE"] = "implicit"
 
 	cfg, err = Load(lookup)
 	require.NoError(t, err)
@@ -128,4 +137,11 @@ func TestA2(t *testing.T) {
 	)
 	require.Equal(t, "  database-password  ", cfg.Database.Password)
 	require.Equal(t, "  redis-password  ", cfg.Redis.Password)
+	require.Equal(t, "smtp", cfg.Mail.Driver)
+	require.Equal(t, "smtp.example.test", cfg.Mail.SMTP.Host)
+	require.Equal(t, 465, cfg.Mail.SMTP.Port)
+	require.Equal(t, "mailer", cfg.Mail.SMTP.Username)
+	require.Equal(t, "  smtp-password  ", cfg.Mail.SMTP.Password)
+	require.Equal(t, "Starter <no-reply@example.test>", cfg.Mail.SMTP.From)
+	require.Equal(t, "implicit", cfg.Mail.SMTP.TLSMode)
 }

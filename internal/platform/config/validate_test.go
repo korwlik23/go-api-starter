@@ -204,6 +204,76 @@ func TestA3(t *testing.T) {
 	})
 }
 
+func TestValidateMailConfigDefaultsLocalAndRequiresSecureSMTP(t *testing.T) {
+	t.Parallel()
+
+	t.Run("default local driver", func(t *testing.T) {
+		t.Parallel()
+		cfg := validSecurityConfig()
+		require.NoError(t, Validate(cfg))
+	})
+	t.Run("valid authenticated STARTTLS", func(t *testing.T) {
+		t.Parallel()
+		cfg := validSecurityConfig()
+		cfg.Mail = MailConfig{
+			Driver: "smtp",
+			SMTP: SMTPMailConfig{
+				Host: "smtp.example.test", Port: 587, Username: "mailer",
+				Password: "smtp-password", From: "no-reply@example.test", TLSMode: "starttls",
+			},
+		}
+		require.NoError(t, Validate(cfg))
+	})
+	t.Run("loopback permits no TLS in local development", func(t *testing.T) {
+		t.Parallel()
+		cfg := validSecurityConfig()
+		cfg.Mail = MailConfig{
+			Driver: "smtp",
+			SMTP: SMTPMailConfig{
+				Host: "127.0.0.1", Port: 1025, From: "no-reply@example.test", TLSMode: "none",
+			},
+		}
+		require.NoError(t, Validate(cfg))
+	})
+	t.Run("remote SMTP refuses no TLS without echoing secrets", func(t *testing.T) {
+		t.Parallel()
+		cfg := validSecurityConfig()
+		cfg.Mail = MailConfig{
+			Driver: "smtp",
+			SMTP: SMTPMailConfig{
+				Host: "smtp.example.test", Port: 25, Username: "mailer",
+				Password: "secret-smtp-password", From: "no-reply@example.test", TLSMode: "none",
+			},
+		}
+		err := Validate(cfg)
+		require.Error(t, err)
+		require.NotContains(t, err.Error(), "secret-smtp-password")
+	})
+	t.Run("rejects incomplete SMTP credentials", func(t *testing.T) {
+		t.Parallel()
+		cfg := validSecurityConfig()
+		cfg.Mail = MailConfig{
+			Driver: "smtp",
+			SMTP: SMTPMailConfig{
+				Host: "smtp.example.test", Port: 587, Username: "mailer",
+				From: "no-reply@example.test", TLSMode: "starttls",
+			},
+		}
+		require.Error(t, Validate(cfg))
+	})
+	t.Run("rejects invalid driver and TLS mode", func(t *testing.T) {
+		t.Parallel()
+		cfg := validSecurityConfig()
+		cfg.Mail.Driver = "other"
+		require.Error(t, Validate(cfg))
+		cfg.Mail.Driver = "smtp"
+		cfg.Mail.SMTP = SMTPMailConfig{
+			Host: "smtp.example.test", Port: 587, From: "no-reply@example.test", TLSMode: "disabled",
+		}
+		require.Error(t, Validate(cfg))
+	})
+}
+
 func validSecurityConfig() Config {
 	return Config{
 		Session: SessionConfig{

@@ -59,6 +59,9 @@ func Validate(cfg Config) error {
 	if err := ValidateDatabase(cfg.Database); err != nil {
 		return err
 	}
+	if err := validateMailConfig(cfg.Mail); err != nil {
+		return err
+	}
 	if err := validateRateLimits(cfg); err != nil {
 		return err
 	}

@@ -143,6 +143,10 @@ func buildPublicRuntime(
 	logger := telemetry.NewLogger(os.Stdout, telemetry.LoggerOptions{
 		Service: cfg.App.Name, Environment: string(cfg.App.Environment), Level: level,
 	})
+	mailSender, err := buildMailSender(cfg.Mail)
+	if err != nil {
+		return fail(err)
+	}
 	identity, err := buildIdentityRuntime(
 		db,
 		cfg,
@@ -150,6 +154,7 @@ func buildPublicRuntime(
 		limiter,
 		clientKey,
 		logger,
+		mailSender,
 	)
 	if err != nil {
 		return fail(err)

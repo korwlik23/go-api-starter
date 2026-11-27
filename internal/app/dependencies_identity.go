@@ -17,6 +17,7 @@ import (
 	identityhttp "github.com/korwlik23/go-api-starter/internal/modules/identity/transport/http"
 	"github.com/korwlik23/go-api-starter/internal/platform/config"
 	platformcrypto "github.com/korwlik23/go-api-starter/internal/platform/crypto"
+	"github.com/korwlik23/go-api-starter/internal/platform/mail"
 	platformmiddleware "github.com/korwlik23/go-api-starter/internal/platform/middleware"
 	"github.com/korwlik23/go-api-starter/internal/platform/ratelimit"
 	gormdb "gorm.io/gorm"
@@ -31,6 +32,7 @@ const (
 
 type identityRuntime struct {
 	handlers     identityhttp.RouteHandlers
+	mailSender   mail.Sender
 	profile      *identityhttp.ProfileHandler
 	password     *identityhttp.PasswordHandler
 	rateLimits   identityhttp.RateLimits
@@ -45,6 +47,7 @@ func buildIdentityRuntime(
 	limiter *ratelimit.Limiter,
 	clientKey platformmiddleware.ClientKeyer,
 	logger *slog.Logger,
+	mailSender mail.Sender,
 ) (identityRuntime, error) {
 	repositories, err := newIdentityRepositories(db)
 	if err != nil {
@@ -128,7 +131,7 @@ func buildIdentityRuntime(
 		return identityRuntime{}, err
 	}
 	return identityRuntime{
-		handlers: handlers, profile: profileHandler, password: passwordHandler, rateLimits: rateLimits,
+		handlers: handlers, mailSender: mailSender, profile: profileHandler, password: passwordHandler, rateLimits: rateLimits,
 		authenticate: authenticate, csrf: csrf,
 	}, nil
 }

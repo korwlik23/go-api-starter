@@ -3,6 +3,7 @@ package config
 import (
 	"bufio"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -10,27 +11,40 @@ import (
 )
 
 func TestBundledExampleEnvironmentLoadsAndValidates(t *testing.T) {
-	file, err := os.Open("../../../.env.example")
+	files, err := filepath.Glob("../../../.env*.example")
 	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, file.Close()) })
+	require.NotEmpty(t, files)
 
-	values := make(map[string]string)
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
+	for _, path := range files {
+		file, openErr := os.Open(path)
+		require.NoError(t, openErr, path)
+		values := make(map[string]string)
+		scanner := bufio.NewScanner(file)
+		for scanner.Scan() {
+			line := strings.TrimSpace(scanner.Text())
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			key, value, ok := strings.Cut(line, "=")
+			require.True(t, ok, "invalid example environment entry in %s", path)
+			values[key] = value
 		}
-		key, value, ok := strings.Cut(line, "=")
-		require.True(t, ok, "invalid example environment entry")
-		values[key] = value
-	}
-	require.NoError(t, scanner.Err())
+		require.NoError(t, scanner.Err(), path)
+		require.NoError(t, file.Close(), path)
 
-	cfg, err := Load(func(key string) (string, bool) {
-		value, ok := values[key]
-		return value, ok
-	})
-	require.NoError(t, err)
-	require.NoError(t, Validate(cfg))
+		for _, key := range []string{
+			"MAIL_DRIVER", "MAIL_LOCAL_ROOT", "MAIL_SMTP_HOST", "MAIL_SMTP_PORT",
+			"MAIL_SMTP_USERNAME", "MAIL_SMTP_PASSWORD", "MAIL_FROM", "MAIL_TLS_MODE",
+		} {
+			_, exists := values[key]
+			require.True(t, exists, "%s is missing from %s", key, path)
+		}
+
+		cfg, loadErr := Load(func(key string) (string, bool) {
+			value, ok := values[key]
+			return value, ok
+		})
+		require.NoError(t, loadErr, path)
+		require.NoError(t, Validate(cfg), path)
+	}
 }

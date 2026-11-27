@@ -30,10 +30,10 @@ Repository นี้เป็นเจ้าของ:
 - locale registry และ translation catalog ที่ system permission จัดการได้
 - system settings, in-app notifications และ durable operations jobs
 - profile/password self-service พร้อม session invalidation และ permission guards
-- catalog import/export, backup manifest verification และ local mail provider boundary
+- catalog import/export, backup manifest verification และ local/SMTP mail providers
 
 ฟีเจอร์ที่ตั้งใจให้เป็น provider/module ต่อเติมภายหลัง ได้แก่ registration/email
-verification delivery, SMTP, S3/MinIO และ legal/demo content seed; ไม่ฝัง SaaS
+verification delivery, S3/MinIO และ legal/demo content seed; ไม่ฝัง SaaS
 tenancy, billing, subscription หรือ Stripe ไว้ใน starter ส่วนตัว
 
 Admin และ Site ต้องใช้ generated clients จาก immutable OpenAPI artifacts ห้าม import
@@ -63,6 +63,28 @@ go run ./cmd/api
 `cmd/api` เป็น process-lifecycle entry point ของ runtime composition ส่วน `cmd/migrate`,
 `cmd/bootstrap` และ `cmd/backup` ใช้สำหรับ schema, local foundation และ backup manifest
 ตามลำดับ
+
+## Mail delivery
+
+ค่าเริ่มต้น `MAIL_DRIVER=local` เขียนข้อความลง `MAIL_LOCAL_ROOT` เพื่อให้ development
+ตรวจเนื้อหาได้โดยไม่ต้องมี SMTP server หากเลือก `MAIL_DRIVER=smtp` ต้องกำหนด
+`MAIL_SMTP_HOST`, `MAIL_SMTP_PORT`, `MAIL_FROM` และ `MAIL_TLS_MODE` โดยโหมด TLS ที่
+รองรับคือ `starttls` และ `implicit`; `none` ใช้ได้เฉพาะ SMTP ที่ `localhost` หรือ IP
+loopback เท่านั้น กำหนด `MAIL_SMTP_USERNAME` และ `MAIL_SMTP_PASSWORD` เป็นคู่ และส่ง
+password ผ่าน environment/secret manager เท่านั้น
+
+ตัวแปรทั้งหมดมีตัวอย่างใน `.env.example` และ database-specific `.env.*.example`:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `MAIL_DRIVER` | `local` | `local` หรือ `smtp` |
+| `MAIL_LOCAL_ROOT` | `./var/mail` | Directory สำหรับข้อความใน local mail sink |
+| `MAIL_SMTP_HOST` | — | SMTP hostname หรือ IP |
+| `MAIL_SMTP_PORT` | `587` | SMTP port |
+| `MAIL_SMTP_USERNAME` | — | Optional SMTP username; ต้องกำหนดพร้อม password |
+| `MAIL_SMTP_PASSWORD` | — | Optional secret; ไม่ถูกบันทึกใน log |
+| `MAIL_FROM` | — | Sender address สำหรับ SMTP |
+| `MAIL_TLS_MODE` | `starttls` | `starttls`, `implicit` หรือ loopback-only `none` |
 
 ## Database profiles
 
