@@ -106,11 +106,21 @@ type PublishingConfig struct {
 	PublicAccountID string
 }
 
-// MediaConfig contains the private object-store root used by the local media
-// adapter. Remote providers can replace this adapter without changing the
-// media application contract.
+// MediaConfig selects the private object-storage driver used by the media
+// module. Remote providers do not change the media application contract.
 type MediaConfig struct {
-	StorageRoot string
+	StorageDriver string
+	StorageRoot   string
+	S3            S3StorageConfig
+}
+
+type S3StorageConfig struct {
+	Endpoint     string
+	Region       string
+	Bucket       string
+	AccessKey    string
+	SecretKey    string
+	UsePathStyle bool
 }
 
 type MailConfig struct {

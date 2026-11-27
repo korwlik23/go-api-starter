@@ -30,10 +30,10 @@ Repository นี้เป็นเจ้าของ:
 - locale registry และ translation catalog ที่ system permission จัดการได้
 - system settings, in-app notifications และ durable operations jobs
 - profile/password self-service พร้อม session invalidation และ permission guards
-- catalog import/export, backup manifest verification และ local/SMTP mail providers
+- catalog import/export, backup manifest verification, local/SMTP mail providers และ local/S3 private media storage
 
 ฟีเจอร์ที่ตั้งใจให้เป็น provider/module ต่อเติมภายหลัง ได้แก่ registration/email
-verification delivery, S3/MinIO และ legal/demo content seed; ไม่ฝัง SaaS
+verification delivery และ legal/demo content seed; ไม่ฝัง SaaS
 tenancy, billing, subscription หรือ Stripe ไว้ใน starter ส่วนตัว
 
 Admin และ Site ต้องใช้ generated clients จาก immutable OpenAPI artifacts ห้าม import
@@ -85,6 +85,26 @@ password ผ่าน environment/secret manager เท่านั้น
 | `MAIL_SMTP_PASSWORD` | — | Optional secret; ไม่ถูกบันทึกใน log |
 | `MAIL_FROM` | — | Sender address สำหรับ SMTP |
 | `MAIL_TLS_MODE` | `starttls` | `starttls`, `implicit` หรือ loopback-only `none` |
+
+## Private media storage
+
+`MEDIA_STORAGE_DRIVER=local` ใช้ `MEDIA_STORAGE_ROOT` ตามค่าเริ่มต้น หากตั้งเป็น `s3`
+ระบบใช้ AWS S3 API ที่รองรับ MinIO ด้วย และตรวจ bucket ผ่าน readiness probe ค่า S3
+ไม่กำหนด public ACL ให้ object และรับ access key/secret จาก environment เท่านั้น
+สำหรับ MinIO ให้ตั้ง `MEDIA_S3_ENDPOINT` เป็น HTTP loopback หรือ HTTPS endpoint พร้อม
+`MEDIA_S3_PATH_STYLE=true`; AWS S3 ใช้ endpoint ว่างและ `MEDIA_S3_PATH_STYLE=false`
+ได้
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `MEDIA_STORAGE_DRIVER` | `local` | `local` หรือ `s3` |
+| `MEDIA_STORAGE_ROOT` | — | Local object directory; เว้นว่างเพื่อปิด media บน local driver |
+| `MEDIA_S3_ENDPOINT` | — | Optional S3-compatible endpoint; HTTPS หรือ HTTP loopback |
+| `MEDIA_S3_REGION` | — | Required S3 region |
+| `MEDIA_S3_BUCKET` | — | Required private bucket |
+| `MEDIA_S3_ACCESS_KEY` | — | Required access key from environment |
+| `MEDIA_S3_SECRET_KEY` | — | Required secret from environment |
+| `MEDIA_S3_PATH_STYLE` | `true` | Enables bucket-in-path addressing for MinIO |
 
 ## Database profiles
 

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"strings"
 	"time"
 
 	operationsgorm "github.com/korwlik23/go-api-starter/internal/modules/operations/adapters/gorm"
@@ -164,12 +163,10 @@ func buildPublicRuntime(
 		{Name: "database", Critical: true, Check: sqlDB.PingContext},
 		{Name: "module_projection", Critical: true, Check: moduleProbe},
 	}
-	if storageRoot := strings.TrimSpace(cfg.Media.StorageRoot); storageRoot != "" {
+	if cms.mediaReadiness != nil {
 		readinessProbes = append(readinessProbes, httpserver.Probe{
 			Name: "media_storage", Critical: true,
-			Check: func(probeContext context.Context) error {
-				return checkStorageRoot(probeContext, storageRoot)
-			},
+			Check: cms.mediaReadiness,
 		})
 	}
 	readiness := httpserver.NewReadinessGate(httpserver.Readiness{

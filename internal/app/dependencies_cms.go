@@ -20,7 +20,6 @@ import (
 	localizationgorm "github.com/korwlik23/go-api-starter/internal/modules/localization/adapters/gorm"
 	mediamodule "github.com/korwlik23/go-api-starter/internal/modules/media"
 	mediagorm "github.com/korwlik23/go-api-starter/internal/modules/media/adapters/gorm"
-	medialocal "github.com/korwlik23/go-api-starter/internal/modules/media/adapters/storage/local"
 	mediaapp "github.com/korwlik23/go-api-starter/internal/modules/media/application"
 	mediahttp "github.com/korwlik23/go-api-starter/internal/modules/media/transport/http"
 	navigationmodule "github.com/korwlik23/go-api-starter/internal/modules/navigation"
@@ -240,12 +239,13 @@ func buildCMSRuntime(
 		preview: previewHandler, menus: menuHandler, redirects: redirectHandler,
 		settings: settingsHandler, audits: auditHandler,
 	}
-	if strings.TrimSpace(cfg.Media.StorageRoot) != "" {
+	if mediaStorageConfigured(cfg.Media) {
 		mediaRegistration, mediaErr := buildMediaRegistration(cfg, transactions, auditor, authorization.accounts)
 		if mediaErr != nil {
 			return cmsRouteRegistration{}, mediaErr
 		}
 		registration.uploads, registration.assets = mediaRegistration.uploads, mediaRegistration.assets
+		registration.mediaReadiness = mediaRegistration.readiness
 	}
 	if strings.TrimSpace(cfg.Publishing.PublicAccountID) != "" {
 		publicHandler, publicErr := buildPublicCMSHandler(db, cfg.Publishing.PublicAccountID, contentRepository, navigationRepository)
@@ -274,8 +274,9 @@ func newCMSCacheInvalidator() (*publishingapplication.CacheInvalidationService, 
 }
 
 type mediaRouteRegistration struct {
-	uploads *mediahttp.UploadHandler
-	assets  *mediahttp.AssetHandler
+	uploads   *mediahttp.UploadHandler
+	assets    *mediahttp.AssetHandler
+	readiness func(context.Context) error
 }
 
 func buildMediaRegistration(
@@ -288,7 +289,7 @@ func buildMediaRegistration(
 	if err != nil {
 		return mediaRouteRegistration{}, err
 	}
-	storage, err := medialocal.NewProvider(cfg.Media.StorageRoot)
+	storage, readiness, err := buildMediaStorage(cfg.Media)
 	if err != nil {
 		return mediaRouteRegistration{}, err
 	}
@@ -308,7 +309,7 @@ func buildMediaRegistration(
 	if err != nil {
 		return mediaRouteRegistration{}, err
 	}
-	return mediaRouteRegistration{uploads: uploads, assets: assets}, nil
+	return mediaRouteRegistration{uploads: uploads, assets: assets, readiness: readiness}, nil
 }
 
 func buildPreviewHandler(

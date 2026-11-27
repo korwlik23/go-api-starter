@@ -170,6 +170,27 @@ func Load(lookup LookupFunc) (Config, error) {
 	if cfg.Media.StorageRoot, err = optionalStringValue(lookup, "MEDIA_STORAGE_ROOT"); err != nil {
 		return Config{}, err
 	}
+	if cfg.Media.StorageDriver, err = defaultStringValue(lookup, "MEDIA_STORAGE_DRIVER", "local"); err != nil {
+		return Config{}, err
+	}
+	if cfg.Media.S3.Endpoint, err = optionalStringValue(lookup, "MEDIA_S3_ENDPOINT"); err != nil {
+		return Config{}, err
+	}
+	if cfg.Media.S3.Region, err = optionalStringValue(lookup, "MEDIA_S3_REGION"); err != nil {
+		return Config{}, err
+	}
+	if cfg.Media.S3.Bucket, err = optionalStringValue(lookup, "MEDIA_S3_BUCKET"); err != nil {
+		return Config{}, err
+	}
+	if cfg.Media.S3.AccessKey, err = optionalStringValue(lookup, "MEDIA_S3_ACCESS_KEY"); err != nil {
+		return Config{}, err
+	}
+	if cfg.Media.S3.SecretKey, err = optionalRawValue(lookup, "MEDIA_S3_SECRET_KEY"); err != nil {
+		return Config{}, err
+	}
+	if cfg.Media.S3.UsePathStyle, err = defaultBoolValue(lookup, "MEDIA_S3_PATH_STYLE", true); err != nil {
+		return Config{}, err
+	}
 	if cfg.Mail.Driver, err = defaultStringValue(lookup, "MAIL_DRIVER", "local"); err != nil {
 		return Config{}, err
 	}
@@ -289,6 +310,18 @@ func boolValue(lookup LookupFunc, key string) (bool, error) {
 		return false, err
 	}
 	parsed, parseErr := strconv.ParseBool(value)
+	if parseErr != nil {
+		return false, invalidKeyError(key, "must be a boolean")
+	}
+	return parsed, nil
+}
+
+func defaultBoolValue(lookup LookupFunc, key string, fallback bool) (bool, error) {
+	value, ok := lookup(key)
+	if !ok || strings.TrimSpace(value) == "" {
+		return fallback, nil
+	}
+	parsed, parseErr := strconv.ParseBool(strings.TrimSpace(value))
 	if parseErr != nil {
 		return false, invalidKeyError(key, "must be a boolean")
 	}

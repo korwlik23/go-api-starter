@@ -33,6 +33,8 @@ func TestBundledExampleEnvironmentLoadsAndValidates(t *testing.T) {
 		require.NoError(t, file.Close(), path)
 
 		for _, key := range []string{
+			"MEDIA_STORAGE_DRIVER", "MEDIA_S3_ENDPOINT", "MEDIA_S3_REGION", "MEDIA_S3_BUCKET",
+			"MEDIA_S3_ACCESS_KEY", "MEDIA_S3_SECRET_KEY", "MEDIA_S3_PATH_STYLE",
 			"MAIL_DRIVER", "MAIL_LOCAL_ROOT", "MAIL_SMTP_HOST", "MAIL_SMTP_PORT",
 			"MAIL_SMTP_USERNAME", "MAIL_SMTP_PASSWORD", "MAIL_FROM", "MAIL_TLS_MODE",
 		} {

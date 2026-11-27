@@ -106,6 +106,7 @@ func TestA2(t *testing.T) {
 	require.Equal(t, "th", cfg.Localization.DefaultLocale)
 	require.Empty(t, cfg.Publishing.PublicAccountID)
 	require.Empty(t, cfg.Media.StorageRoot)
+	require.Equal(t, "local", cfg.Media.StorageDriver)
 	require.Equal(t, "local", cfg.Mail.Driver)
 	require.Equal(t, "./var/mail", cfg.Mail.LocalRoot)
 	require.Equal(t, 120, cfg.RateLimits.Baseline.Capacity)
@@ -125,6 +126,13 @@ func TestA2(t *testing.T) {
 	values["MAIL_SMTP_PASSWORD"] = "  smtp-password  "
 	values["MAIL_FROM"] = "Starter <no-reply@example.test>"
 	values["MAIL_TLS_MODE"] = "implicit"
+	values["MEDIA_STORAGE_DRIVER"] = "s3"
+	values["MEDIA_S3_ENDPOINT"] = "http://127.0.0.1:9000"
+	values["MEDIA_S3_REGION"] = "us-east-1"
+	values["MEDIA_S3_BUCKET"] = "private-bucket"
+	values["MEDIA_S3_ACCESS_KEY"] = "test-access-key"
+	values["MEDIA_S3_SECRET_KEY"] = "  test-secret-key  "
+	values["MEDIA_S3_PATH_STYLE"] = "false"
 
 	cfg, err = Load(lookup)
 	require.NoError(t, err)
@@ -144,4 +152,11 @@ func TestA2(t *testing.T) {
 	require.Equal(t, "  smtp-password  ", cfg.Mail.SMTP.Password)
 	require.Equal(t, "Starter <no-reply@example.test>", cfg.Mail.SMTP.From)
 	require.Equal(t, "implicit", cfg.Mail.SMTP.TLSMode)
+	require.Equal(t, "s3", cfg.Media.StorageDriver)
+	require.Equal(t, "http://127.0.0.1:9000", cfg.Media.S3.Endpoint)
+	require.Equal(t, "us-east-1", cfg.Media.S3.Region)
+	require.Equal(t, "private-bucket", cfg.Media.S3.Bucket)
+	require.Equal(t, "test-access-key", cfg.Media.S3.AccessKey)
+	require.Equal(t, "  test-secret-key  ", cfg.Media.S3.SecretKey)
+	require.False(t, cfg.Media.S3.UsePathStyle)
 }

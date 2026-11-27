@@ -274,6 +274,62 @@ func TestValidateMailConfigDefaultsLocalAndRequiresSecureSMTP(t *testing.T) {
 	})
 }
 
+func TestValidateMediaStorageConfig(t *testing.T) {
+	t.Parallel()
+
+	t.Run("local media remains optional", func(t *testing.T) {
+		t.Parallel()
+		cfg := validSecurityConfig()
+		require.NoError(t, Validate(cfg))
+	})
+	t.Run("valid loopback MinIO endpoint", func(t *testing.T) {
+		t.Parallel()
+		cfg := validSecurityConfig()
+		cfg.Media = MediaConfig{
+			StorageDriver: "s3",
+			S3: S3StorageConfig{
+				Endpoint: "http://127.0.0.1:9000", Region: "us-east-1",
+				Bucket: "private-bucket", AccessKey: "minio-access",
+				SecretKey: "minio-secret", UsePathStyle: true,
+			},
+		}
+		require.NoError(t, Validate(cfg))
+	})
+	t.Run("remote endpoint requires HTTPS", func(t *testing.T) {
+		t.Parallel()
+		cfg := validSecurityConfig()
+		cfg.Media = validS3MediaConfig()
+		cfg.Media.S3.Endpoint = "http://storage.example.test"
+		require.Error(t, Validate(cfg))
+	})
+	t.Run("incomplete credentials and invalid bucket are rejected", func(t *testing.T) {
+		t.Parallel()
+		cfg := validSecurityConfig()
+		cfg.Media = validS3MediaConfig()
+		cfg.Media.S3.SecretKey = ""
+		require.Error(t, Validate(cfg))
+		cfg.Media = validS3MediaConfig()
+		cfg.Media.S3.Bucket = "../public"
+		require.Error(t, Validate(cfg))
+	})
+	t.Run("unknown storage driver is rejected", func(t *testing.T) {
+		t.Parallel()
+		cfg := validSecurityConfig()
+		cfg.Media.StorageDriver = "remote"
+		require.Error(t, Validate(cfg))
+	})
+}
+
+func validS3MediaConfig() MediaConfig {
+	return MediaConfig{
+		StorageDriver: "s3",
+		S3: S3StorageConfig{
+			Endpoint: "https://s3.example.test", Region: "us-east-1",
+			Bucket: "private-bucket", AccessKey: "access", SecretKey: "secret",
+		},
+	}
+}
+
 func validSecurityConfig() Config {
 	return Config{
 		Session: SessionConfig{

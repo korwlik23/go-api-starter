@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+
 	"github.com/gin-gonic/gin"
 	discoverabilityhttp "github.com/korwlik23/go-api-starter/internal/modules/discoverability/transport/http"
 	mediahttp "github.com/korwlik23/go-api-starter/internal/modules/media/transport/http"
@@ -13,16 +15,17 @@ import (
 // Permission guards are supplied by the application composition layer so this
 // file remains a route-only concern.
 type cmsRouteRegistration struct {
-	publishing publishinghttp.RouteHandlers
-	public     *publishinghttp.PublicHandler
-	preview    *publishinghttp.PreviewHandler
-	uploads    *mediahttp.UploadHandler
-	assets     *mediahttp.AssetHandler
-	menus      *navigationhttp.MenuHandler
-	redirects  *discoverabilityhttp.RedirectHandler
-	settings   *discoverabilityhttp.SettingsHandler
-	audits     *discoverabilityhttp.AuditHandler
-	guards     cmsRouteGuards
+	publishing     publishinghttp.RouteHandlers
+	public         *publishinghttp.PublicHandler
+	preview        *publishinghttp.PreviewHandler
+	uploads        *mediahttp.UploadHandler
+	assets         *mediahttp.AssetHandler
+	mediaReadiness func(context.Context) error
+	menus          *navigationhttp.MenuHandler
+	redirects      *discoverabilityhttp.RedirectHandler
+	settings       *discoverabilityhttp.SettingsHandler
+	audits         *discoverabilityhttp.AuditHandler
+	guards         cmsRouteGuards
 }
 
 type cmsRouteGuards struct {
