@@ -9,6 +9,8 @@ type RouteHandlers struct {
 	MFAConfirmation *MFAConfirmationHandler
 	MFAEnrollment   *MFAEnrollmentHandler
 	Recovery        *RecoveryHandler
+	Registration    *RegistrationHandler
+	Verification    *VerificationHandler
 	Session         *SessionHandler
 	SessionQuery    *SessionQueryHandler
 }
@@ -43,6 +45,15 @@ func RegisterRoutes(
 		rateLimits.Recovery,
 		handlers.Recovery.Reset,
 	)
+	if handlers.Registration != nil {
+		router.POST("/auth/register", rateLimits.Recovery, handlers.Registration.Register)
+	}
+	if handlers.Verification != nil {
+		router.POST("/auth/activation", rateLimits.Recovery, handlers.Verification.Activate)
+		if handlers.Verification.resender != nil {
+			router.POST("/auth/verification/resend", rateLimits.Recovery, handlers.Verification.Resend)
+		}
+	}
 	router.GET("/auth/session", handlers.SessionQuery.Current)
 	router.GET("/auth/sessions", handlers.SessionQuery.List)
 	router.DELETE("/auth/sessions/:session_id", handlers.SessionQuery.Revoke)

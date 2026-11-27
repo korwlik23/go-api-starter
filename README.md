@@ -32,8 +32,7 @@ Repository นี้เป็นเจ้าของ:
 - profile/password self-service พร้อม session invalidation และ permission guards
 - catalog import/export, backup manifest verification, local/SMTP mail providers และ local/S3 private media storage
 
-ฟีเจอร์ที่ตั้งใจให้เป็น provider/module ต่อเติมภายหลัง ได้แก่ registration/email
-verification delivery และ legal/demo content seed; ไม่ฝัง SaaS
+ฟีเจอร์ที่ตั้งใจให้เป็น provider/module ต่อเติมภายหลัง ได้แก่ legal/demo content seed; ไม่ฝัง SaaS
 tenancy, billing, subscription หรือ Stripe ไว้ใน starter ส่วนตัว
 
 Admin และ Site ต้องใช้ generated clients จาก immutable OpenAPI artifacts ห้าม import
@@ -85,6 +84,19 @@ password ผ่าน environment/secret manager เท่านั้น
 | `MAIL_SMTP_PASSWORD` | — | Optional secret; ไม่ถูกบันทึกใน log |
 | `MAIL_FROM` | — | Sender address สำหรับ SMTP |
 | `MAIL_TLS_MODE` | `starttls` | `starttls`, `implicit` หรือ loopback-only `none` |
+
+## Registration and email verification
+
+Self-service registration is disabled unless `IDENTITY_REGISTRATION_ENABLED=true`.
+Registration and verification-resend requests require an anonymous session and CSRF token,
+share the recovery rate limit, and return the same accepted response for known and unknown
+email addresses. Activation links verify the email and set the initial password in one
+single-use operation. Activation hashes are stored in `one_time_tokens`; encrypted delivery
+payloads are stored with the existing token-delivery records before the mail adapter sends.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `IDENTITY_REGISTRATION_ENABLED` | `false` | Enables self-service registration and verification resend |
 
 ## Private media storage
 

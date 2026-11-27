@@ -178,6 +178,27 @@ func (e ReadinessUnavailableResponseStatus) Valid() bool {
 	}
 }
 
+// Defines values for RecoveryAcceptedResponseStatus.
+const (
+	Accepted RecoveryAcceptedResponseStatus = "accepted"
+)
+
+// Valid indicates whether the value is a known member of the RecoveryAcceptedResponseStatus enum.
+func (e RecoveryAcceptedResponseStatus) Valid() bool {
+	switch e {
+	case Accepted:
+		return true
+	default:
+		return false
+	}
+}
+
+// EmailActivationRequest defines model for EmailActivationRequest.
+type EmailActivationRequest struct {
+	NewPassword *string `json:"new_password,omitempty"`
+	Token       *string `json:"token,omitempty"`
+}
+
 // ErrorEnvelope defines model for ErrorEnvelope.
 type ErrorEnvelope struct {
 	Error Problem `json:"error"`
@@ -377,6 +398,20 @@ type ReadinessUnavailableResponse struct {
 // ReadinessUnavailableResponseStatus defines model for ReadinessUnavailableResponse.Status.
 type ReadinessUnavailableResponseStatus string
 
+// RecoveryAcceptedResponse defines model for RecoveryAcceptedResponse.
+type RecoveryAcceptedResponse struct {
+	Status RecoveryAcceptedResponseStatus `json:"status"`
+}
+
+// RecoveryAcceptedResponseStatus defines model for RecoveryAcceptedResponse.Status.
+type RecoveryAcceptedResponseStatus string
+
+// RegistrationRequest defines model for RegistrationRequest.
+type RegistrationRequest struct {
+	DisplayName *string             `json:"display_name,omitempty"`
+	Email       openapi_types.Email `json:"email"`
+}
+
 // TranslationCatalogResponse defines model for TranslationCatalogResponse.
 type TranslationCatalogResponse struct {
 	Category string            `json:"category"`
@@ -385,8 +420,16 @@ type TranslationCatalogResponse struct {
 	Version  int               `json:"version"`
 }
 
+// VerificationResendRequest defines model for VerificationResendRequest.
+type VerificationResendRequest struct {
+	Email openapi_types.Email `json:"email"`
+}
+
 // BadRequest defines model for BadRequest.
 type BadRequest = ErrorEnvelope
+
+// Forbidden defines model for Forbidden.
+type Forbidden = ErrorEnvelope
 
 // InternalServerError defines model for InternalServerError.
 type InternalServerError = ErrorEnvelope
@@ -396,6 +439,9 @@ type NotFound = ErrorEnvelope
 
 // TooManyRequests defines model for TooManyRequests.
 type TooManyRequests = ErrorEnvelope
+
+// Unauthorized defines model for Unauthorized.
+type Unauthorized = ErrorEnvelope
 
 // GetTranslationCatalogParams defines parameters for GetTranslationCatalog.
 type GetTranslationCatalogParams struct {
@@ -408,11 +454,29 @@ type ListPublicPostsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ActivateIdentityUserJSONRequestBody defines body for ActivateIdentityUser for application/json ContentType.
+type ActivateIdentityUserJSONRequestBody = EmailActivationRequest
+
+// RegisterIdentityUserJSONRequestBody defines body for RegisterIdentityUser for application/json ContentType.
+type RegisterIdentityUserJSONRequestBody = RegistrationRequest
+
+// ResendIdentityVerificationJSONRequestBody defines body for ResendIdentityVerification for application/json ContentType.
+type ResendIdentityVerificationJSONRequestBody = VerificationResendRequest
+
 // ExchangePublicPreviewJSONRequestBody defines body for ExchangePublicPreview for application/json ContentType.
 type ExchangePublicPreviewJSONRequestBody = PreviewExchangeRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ActivateIdentityUser Verify an email and set its password using a single-use activation token.
+	// (POST /auth/activation)
+	ActivateIdentityUser(c *gin.Context)
+	// RegisterIdentityUser Start email verification for a new user without revealing duplicate addresses.
+	// (POST /auth/register)
+	RegisterIdentityUser(c *gin.Context)
+	// ResendIdentityVerification Resend email verification without revealing whether an address is pending.
+	// (POST /auth/verification/resend)
+	ResendIdentityVerification(c *gin.Context)
 	// GetLiveness Report process liveness without probing dependencies.
 	// (GET /livez)
 	GetLiveness(c *gin.Context)
@@ -450,6 +514,45 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(c *gin.Context)
+
+// ActivateIdentityUser operation middleware
+func (siw *ServerInterfaceWrapper) ActivateIdentityUser(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ActivateIdentityUser(c)
+}
+
+// RegisterIdentityUser operation middleware
+func (siw *ServerInterfaceWrapper) RegisterIdentityUser(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RegisterIdentityUser(c)
+}
+
+// ResendIdentityVerification operation middleware
+func (siw *ServerInterfaceWrapper) ResendIdentityVerification(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ResendIdentityVerification(c)
+}
 
 // GetLiveness operation middleware
 func (siw *ServerInterfaceWrapper) GetLiveness(c *gin.Context) {
@@ -703,6 +806,9 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 		ErrorHandler:       errorHandler,
 	}
 
+	router.POST(options.BaseURL+"/auth/activation", wrapper.ActivateIdentityUser)
+	router.POST(options.BaseURL+"/auth/register", wrapper.RegisterIdentityUser)
+	router.POST(options.BaseURL+"/auth/verification/resend", wrapper.ResendIdentityVerification)
 	router.GET(options.BaseURL+"/livez", wrapper.GetLiveness)
 	router.GET(options.BaseURL+"/locales", wrapper.ListLocales)
 	router.GET(options.BaseURL+"/localization/catalog", wrapper.GetTranslationCatalog)
@@ -716,11 +822,285 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 
 type BadRequestJSONResponse ErrorEnvelope
 
+type ForbiddenJSONResponse ErrorEnvelope
+
 type InternalServerErrorJSONResponse ErrorEnvelope
 
 type NotFoundJSONResponse ErrorEnvelope
 
 type TooManyRequestsJSONResponse ErrorEnvelope
+
+type UnauthorizedJSONResponse ErrorEnvelope
+
+type ActivateIdentityUserRequestObject struct {
+	Body *ActivateIdentityUserJSONRequestBody
+}
+
+type ActivateIdentityUserResponseObject interface {
+	VisitActivateIdentityUserResponse(w http.ResponseWriter) error
+}
+
+type ActivateIdentityUser204Response struct {
+}
+
+func (response ActivateIdentityUser204Response) VisitActivateIdentityUserResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ActivateIdentityUser400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ActivateIdentityUser400JSONResponse) VisitActivateIdentityUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateIdentityUser401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ActivateIdentityUser401JSONResponse) VisitActivateIdentityUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateIdentityUser403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ActivateIdentityUser403JSONResponse) VisitActivateIdentityUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateIdentityUser422JSONResponse ErrorEnvelope
+
+func (response ActivateIdentityUser422JSONResponse) VisitActivateIdentityUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateIdentityUser429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ActivateIdentityUser429JSONResponse) VisitActivateIdentityUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterIdentityUserRequestObject struct {
+	Body *RegisterIdentityUserJSONRequestBody
+}
+
+type RegisterIdentityUserResponseObject interface {
+	VisitRegisterIdentityUserResponse(w http.ResponseWriter) error
+}
+
+type RegisterIdentityUser202JSONResponse RecoveryAcceptedResponse
+
+func (response RegisterIdentityUser202JSONResponse) VisitRegisterIdentityUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterIdentityUser400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RegisterIdentityUser400JSONResponse) VisitRegisterIdentityUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterIdentityUser401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RegisterIdentityUser401JSONResponse) VisitRegisterIdentityUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterIdentityUser403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RegisterIdentityUser403JSONResponse) VisitRegisterIdentityUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterIdentityUser422JSONResponse ErrorEnvelope
+
+func (response RegisterIdentityUser422JSONResponse) VisitRegisterIdentityUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterIdentityUser429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response RegisterIdentityUser429JSONResponse) VisitRegisterIdentityUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendIdentityVerificationRequestObject struct {
+	Body *ResendIdentityVerificationJSONRequestBody
+}
+
+type ResendIdentityVerificationResponseObject interface {
+	VisitResendIdentityVerificationResponse(w http.ResponseWriter) error
+}
+
+type ResendIdentityVerification202JSONResponse RecoveryAcceptedResponse
+
+func (response ResendIdentityVerification202JSONResponse) VisitResendIdentityVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendIdentityVerification400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ResendIdentityVerification400JSONResponse) VisitResendIdentityVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendIdentityVerification401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ResendIdentityVerification401JSONResponse) VisitResendIdentityVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendIdentityVerification403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ResendIdentityVerification403JSONResponse) VisitResendIdentityVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendIdentityVerification422JSONResponse ErrorEnvelope
+
+func (response ResendIdentityVerification422JSONResponse) VisitResendIdentityVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendIdentityVerification429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ResendIdentityVerification429JSONResponse) VisitResendIdentityVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetLivenessRequestObject struct {
 }
@@ -1377,6 +1757,15 @@ func (response GetReadiness503JSONResponse) VisitGetReadinessResponse(w http.Res
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ActivateIdentityUser Verify an email and set its password using a single-use activation token.
+	// (POST /auth/activation)
+	ActivateIdentityUser(ctx context.Context, request ActivateIdentityUserRequestObject) (ActivateIdentityUserResponseObject, error)
+	// RegisterIdentityUser Start email verification for a new user without revealing duplicate addresses.
+	// (POST /auth/register)
+	RegisterIdentityUser(ctx context.Context, request RegisterIdentityUserRequestObject) (RegisterIdentityUserResponseObject, error)
+	// ResendIdentityVerification Resend email verification without revealing whether an address is pending.
+	// (POST /auth/verification/resend)
+	ResendIdentityVerification(ctx context.Context, request ResendIdentityVerificationRequestObject) (ResendIdentityVerificationResponseObject, error)
 	// GetLiveness Report process liveness without probing dependencies.
 	// (GET /livez)
 	GetLiveness(ctx context.Context, request GetLivenessRequestObject) (GetLivenessResponseObject, error)
@@ -1461,6 +1850,99 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictGinServerOptions
+}
+
+// ActivateIdentityUser operation middleware
+func (sh *strictHandler) ActivateIdentityUser(ctx *gin.Context) {
+	var request ActivateIdentityUserRequestObject
+
+	var body ActivateIdentityUserJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ActivateIdentityUser(ctx, request.(ActivateIdentityUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ActivateIdentityUser")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ActivateIdentityUserResponseObject); ok {
+		if err := validResponse.VisitActivateIdentityUserResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RegisterIdentityUser operation middleware
+func (sh *strictHandler) RegisterIdentityUser(ctx *gin.Context) {
+	var request RegisterIdentityUserRequestObject
+
+	var body RegisterIdentityUserJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.RegisterIdentityUser(ctx, request.(RegisterIdentityUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RegisterIdentityUser")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(RegisterIdentityUserResponseObject); ok {
+		if err := validResponse.VisitRegisterIdentityUserResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResendIdentityVerification operation middleware
+func (sh *strictHandler) ResendIdentityVerification(ctx *gin.Context) {
+	var request ResendIdentityVerificationRequestObject
+
+	var body ResendIdentityVerificationJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ResendIdentityVerification(ctx, request.(ResendIdentityVerificationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResendIdentityVerification")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ResendIdentityVerificationResponseObject); ok {
+		if err := validResponse.VisitResendIdentityVerificationResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetLiveness operation middleware

@@ -171,6 +171,34 @@ paths:
       tags:
         - Audit
       x-required-permission: audit.events.read.system
+  /auth/activation:
+    post:
+      operationId: activateIdentityUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailActivationRequest'
+        required: true
+      responses:
+        '204':
+          description: The email was verified and the password was set.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Verify an email and set its password using a single-use activation token.
+      tags:
+        - Identity
   /auth/csrf:
     get:
       operationId: getCSRFToken
@@ -484,6 +512,38 @@ paths:
       summary: Consume a one-time recovery token, reset the password, and rotate session state.
       tags:
         - Identity
+  /auth/register:
+    post:
+      operationId: registerIdentityUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationRequest'
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryAcceptedResponse'
+          description: The request was accepted regardless of whether the address is already registered.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Start email verification for a new user without revealing duplicate addresses.
+      tags:
+        - Identity
   /auth/session:
     get:
       operationId: getCurrentSession
@@ -556,6 +616,38 @@ paths:
         - CSRFToken: []
           SessionCookie: []
       summary: Revoke another active session owned by the authenticated principal.
+      tags:
+        - Identity
+  /auth/verification/resend:
+    post:
+      operationId: resendIdentityVerification
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationResendRequest'
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryAcceptedResponse'
+          description: The request was accepted regardless of account existence or verification state.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Resend email verification without revealing whether an address is pending.
       tags:
         - Identity
   /authorization/assignments/{assignment_id}:
@@ -4011,6 +4103,22 @@ components:
         - account_id
         - permissions
       type: object
+    EmailActivationRequest:
+      additionalProperties: false
+      properties:
+        new_password:
+          maxLength: 128
+          minLength: 12
+          type: string
+          writeOnly: true
+        token:
+          minLength: 1
+          type: string
+          writeOnly: true
+      required:
+        - token
+        - new_password
+      type: object
     ErrorEnvelope:
       additionalProperties: false
       properties:
@@ -5090,6 +5198,19 @@ components:
           required:
             - expected_version
           type: object
+    RegistrationRequest:
+      additionalProperties: false
+      properties:
+        display_name:
+          maxLength: 128
+          type: string
+        email:
+          format: email
+          maxLength: 320
+          type: string
+      required:
+        - email
+      type: object
     Revision:
       additionalProperties: false
       properties:
@@ -5910,6 +6031,16 @@ components:
         - timezone
         - preferred_locale
         - expected_version
+      type: object
+    VerificationResendRequest:
+      additionalProperties: false
+      properties:
+        email:
+          format: email
+          maxLength: 320
+          type: string
+      required:
+        - email
       type: object
     WorkflowRequest:
       additionalProperties: false

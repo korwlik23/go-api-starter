@@ -1663,6 +1663,12 @@ type EffectivePermissionsResponse struct {
 	Permissions []string `json:"permissions"`
 }
 
+// EmailActivationRequest defines model for EmailActivationRequest.
+type EmailActivationRequest struct {
+	NewPassword *string `json:"new_password,omitempty"`
+	Token       *string `json:"token,omitempty"`
+}
+
 // ErrorEnvelope defines model for ErrorEnvelope.
 type ErrorEnvelope struct {
 	Error Problem `json:"error"`
@@ -2149,6 +2155,12 @@ type RedirectUpdateRequest struct {
 // RedirectUpdateRequestStatusCode defines model for RedirectUpdateRequest.StatusCode.
 type RedirectUpdateRequestStatusCode int
 
+// RegistrationRequest defines model for RegistrationRequest.
+type RegistrationRequest struct {
+	DisplayName *string             `json:"display_name,omitempty"`
+	Email       openapi_types.Email `json:"email"`
+}
+
 // Revision defines model for Revision.
 type Revision struct {
 	AuthorId      openapi_types.UUID `json:"author_id"`
@@ -2490,6 +2502,11 @@ type UserProfileUpdateRequest struct {
 	Timezone        string `json:"timezone"`
 }
 
+// VerificationResendRequest defines model for VerificationResendRequest.
+type VerificationResendRequest struct {
+	Email openapi_types.Email `json:"email"`
+}
+
 // WorkflowRequest defines model for WorkflowRequest.
 type WorkflowRequest struct {
 	Action          WorkflowRequestAction `json:"action"`
@@ -2772,6 +2789,9 @@ type ListAdminUsersParamsStatus string
 // UpdateMembershipStatusJSONRequestBody defines body for UpdateMembershipStatus for application/json ContentType.
 type UpdateMembershipStatusJSONRequestBody = MembershipStatusRequest
 
+// ActivateIdentityUserJSONRequestBody defines body for ActivateIdentityUser for application/json ContentType.
+type ActivateIdentityUserJSONRequestBody = EmailActivationRequest
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -2786,6 +2806,12 @@ type RequestPasswordRecoveryJSONRequestBody = RecoveryRequest
 
 // ResetPasswordJSONRequestBody defines body for ResetPassword for application/json ContentType.
 type ResetPasswordJSONRequestBody = PasswordResetRequest
+
+// RegisterIdentityUserJSONRequestBody defines body for RegisterIdentityUser for application/json ContentType.
+type RegisterIdentityUserJSONRequestBody = RegistrationRequest
+
+// ResendIdentityVerificationJSONRequestBody defines body for ResendIdentityVerification for application/json ContentType.
+type ResendIdentityVerificationJSONRequestBody = VerificationResendRequest
 
 // RevokeRoleAssignmentJSONRequestBody defines body for RevokeRoleAssignment for application/json ContentType.
 type RevokeRoleAssignmentJSONRequestBody = RoleRevokeRequest
@@ -3105,6 +3131,20 @@ type ClientInterface interface {
 	// Corresponds with GET /audit/events (the `ListAuditEvents` operationId).
 	ListAuditEvents(ctx context.Context, params *ListAuditEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ActivateIdentityUserWithBody Verify an email and set its password using a single-use activation token.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /auth/activation (the `ActivateIdentityUser` operationId).
+	ActivateIdentityUserWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ActivateIdentityUser Verify an email and set its password using a single-use activation token.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /auth/activation (the `ActivateIdentityUser` operationId).
+	ActivateIdentityUser(ctx context.Context, body ActivateIdentityUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetCSRFToken Create or rotate an anonymous pre-auth session and issue a CSRF token.
 	//
 	// Corresponds with GET /auth/csrf (the `GetCSRFToken` operationId).
@@ -3195,6 +3235,20 @@ type ClientInterface interface {
 	// Corresponds with POST /auth/password/reset (the `ResetPassword` operationId).
 	ResetPassword(ctx context.Context, body ResetPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RegisterIdentityUserWithBody Start email verification for a new user without revealing duplicate addresses.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /auth/register (the `RegisterIdentityUser` operationId).
+	RegisterIdentityUserWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RegisterIdentityUser Start email verification for a new user without revealing duplicate addresses.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /auth/register (the `RegisterIdentityUser` operationId).
+	RegisterIdentityUser(ctx context.Context, body RegisterIdentityUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetCurrentSession Read the authenticated principal and current session projection.
 	//
 	// Corresponds with GET /auth/session (the `GetCurrentSession` operationId).
@@ -3209,6 +3263,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /auth/sessions/{session_id} (the `RevokeSession` operationId).
 	RevokeSession(ctx context.Context, sessionId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResendIdentityVerificationWithBody Resend email verification without revealing whether an address is pending.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /auth/verification/resend (the `ResendIdentityVerification` operationId).
+	ResendIdentityVerificationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResendIdentityVerification Resend email verification without revealing whether an address is pending.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /auth/verification/resend (the `ResendIdentityVerification` operationId).
+	ResendIdentityVerification(ctx context.Context, body ResendIdentityVerificationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RevokeRoleAssignmentWithBody Revoke a role assignment while preserving the last-manager invariant.
 	//
@@ -3994,6 +4062,40 @@ func (c *Client) ListAuditEvents(ctx context.Context, params *ListAuditEventsPar
 	return c.Client.Do(req)
 }
 
+// ActivateIdentityUserWithBody Verify an email and set its password using a single-use activation token.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /auth/activation (the `ActivateIdentityUser` operationId).
+func (c *Client) ActivateIdentityUserWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewActivateIdentityUserRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ActivateIdentityUser Verify an email and set its password using a single-use activation token.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /auth/activation (the `ActivateIdentityUser` operationId).
+func (c *Client) ActivateIdentityUser(ctx context.Context, body ActivateIdentityUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewActivateIdentityUserRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetCSRFToken Create or rotate an anonymous pre-auth session and issue a CSRF token.
 //
 // Corresponds with GET /auth/csrf (the `GetCSRFToken` operationId).
@@ -4224,6 +4326,40 @@ func (c *Client) ResetPassword(ctx context.Context, body ResetPasswordJSONReques
 	return c.Client.Do(req)
 }
 
+// RegisterIdentityUserWithBody Start email verification for a new user without revealing duplicate addresses.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /auth/register (the `RegisterIdentityUser` operationId).
+func (c *Client) RegisterIdentityUserWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRegisterIdentityUserRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RegisterIdentityUser Start email verification for a new user without revealing duplicate addresses.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /auth/register (the `RegisterIdentityUser` operationId).
+func (c *Client) RegisterIdentityUser(ctx context.Context, body RegisterIdentityUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRegisterIdentityUserRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetCurrentSession Read the authenticated principal and current session projection.
 //
 // Corresponds with GET /auth/session (the `GetCurrentSession` operationId).
@@ -4259,6 +4395,40 @@ func (c *Client) ListSessions(ctx context.Context, reqEditors ...RequestEditorFn
 // Corresponds with DELETE /auth/sessions/{session_id} (the `RevokeSession` operationId).
 func (c *Client) RevokeSession(ctx context.Context, sessionId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRevokeSessionRequest(c.Server, sessionId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResendIdentityVerificationWithBody Resend email verification without revealing whether an address is pending.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /auth/verification/resend (the `ResendIdentityVerification` operationId).
+func (c *Client) ResendIdentityVerificationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResendIdentityVerificationRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResendIdentityVerification Resend email verification without revealing whether an address is pending.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /auth/verification/resend (the `ResendIdentityVerification` operationId).
+func (c *Client) ResendIdentityVerification(ctx context.Context, body ResendIdentityVerificationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResendIdentityVerificationRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -6329,6 +6499,46 @@ func NewListAuditEventsRequest(server string, params *ListAuditEventsParams) (*h
 	return req, nil
 }
 
+// NewActivateIdentityUserRequest calls the generic ActivateIdentityUser builder with application/json body
+func NewActivateIdentityUserRequest(server string, body ActivateIdentityUserJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewActivateIdentityUserRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewActivateIdentityUserRequestWithBody constructs an http.Request for the ActivateIdentityUser method, with any body, and a specified content type
+func NewActivateIdentityUserRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/activation")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetCSRFTokenRequest constructs an http.Request for the GetCSRFToken method
 func NewGetCSRFTokenRequest(server string) (*http.Request, error) {
 	var err error
@@ -6644,6 +6854,46 @@ func NewResetPasswordRequestWithBody(server string, contentType string, body io.
 	return req, nil
 }
 
+// NewRegisterIdentityUserRequest calls the generic RegisterIdentityUser builder with application/json body
+func NewRegisterIdentityUserRequest(server string, body RegisterIdentityUserJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRegisterIdentityUserRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRegisterIdentityUserRequestWithBody constructs an http.Request for the RegisterIdentityUser method, with any body, and a specified content type
+func NewRegisterIdentityUserRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/register")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetCurrentSessionRequest constructs an http.Request for the GetCurrentSession method
 func NewGetCurrentSessionRequest(server string) (*http.Request, error) {
 	var err error
@@ -6728,6 +6978,46 @@ func NewRevokeSessionRequest(server string, sessionId string) (*http.Request, er
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewResendIdentityVerificationRequest calls the generic ResendIdentityVerification builder with application/json body
+func NewResendIdentityVerificationRequest(server string, body ResendIdentityVerificationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewResendIdentityVerificationRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewResendIdentityVerificationRequestWithBody constructs an http.Request for the ResendIdentityVerification method, with any body, and a specified content type
+func NewResendIdentityVerificationRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/verification/resend")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -10334,6 +10624,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /audit/events (the `ListAuditEvents` operationId).
 	ListAuditEventsWithResponse(ctx context.Context, params *ListAuditEventsParams, reqEditors ...RequestEditorFn) (*ListAuditEventsResponse, error)
 
+	// ActivateIdentityUserWithBodyWithResponse Verify an email and set its password using a single-use activation token.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/activation (the `ActivateIdentityUser` operationId).
+	ActivateIdentityUserWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ActivateIdentityUserResponse, error)
+
+	// ActivateIdentityUserWithResponse Verify an email and set its password using a single-use activation token.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/activation (the `ActivateIdentityUser` operationId).
+	ActivateIdentityUserWithResponse(ctx context.Context, body ActivateIdentityUserJSONRequestBody, reqEditors ...RequestEditorFn) (*ActivateIdentityUserResponse, error)
+
 	// GetCSRFTokenWithResponse Create or rotate an anonymous pre-auth session and issue a CSRF token.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -10432,6 +10736,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /auth/password/reset (the `ResetPassword` operationId).
 	ResetPasswordWithResponse(ctx context.Context, body ResetPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ResetPasswordResponse, error)
 
+	// RegisterIdentityUserWithBodyWithResponse Start email verification for a new user without revealing duplicate addresses.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/register (the `RegisterIdentityUser` operationId).
+	RegisterIdentityUserWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterIdentityUserResponse, error)
+
+	// RegisterIdentityUserWithResponse Start email verification for a new user without revealing duplicate addresses.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/register (the `RegisterIdentityUser` operationId).
+	RegisterIdentityUserWithResponse(ctx context.Context, body RegisterIdentityUserJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterIdentityUserResponse, error)
+
 	// GetCurrentSessionWithResponse Read the authenticated principal and current session projection.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -10452,6 +10770,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /auth/sessions/{session_id} (the `RevokeSession` operationId).
 	RevokeSessionWithResponse(ctx context.Context, sessionId string, reqEditors ...RequestEditorFn) (*RevokeSessionResponse, error)
+
+	// ResendIdentityVerificationWithBodyWithResponse Resend email verification without revealing whether an address is pending.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/verification/resend (the `ResendIdentityVerification` operationId).
+	ResendIdentityVerificationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResendIdentityVerificationResponse, error)
+
+	// ResendIdentityVerificationWithResponse Resend email verification without revealing whether an address is pending.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/verification/resend (the `ResendIdentityVerification` operationId).
+	ResendIdentityVerificationWithResponse(ctx context.Context, body ResendIdentityVerificationJSONRequestBody, reqEditors ...RequestEditorFn) (*ResendIdentityVerificationResponse, error)
 
 	// RevokeRoleAssignmentWithBodyWithResponse Revoke a role assignment while preserving the last-manager invariant.
 	//
@@ -11472,6 +11804,75 @@ func (r ListAuditEventsResponse) ContentType() string {
 	return ""
 }
 
+type ActivateIdentityUserResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *BadRequest
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ActivateIdentityUserResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ActivateIdentityUserResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ActivateIdentityUserResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ActivateIdentityUserResponse) GetJSON422() *BadRequest {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ActivateIdentityUserResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ActivateIdentityUserResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ActivateIdentityUserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ActivateIdentityUserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ActivateIdentityUserResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetCSRFTokenResponse200Headers the declared response headers of an HTTP 200 response for GetCSRFToken
 type GetCSRFTokenResponse200Headers struct {
 	CacheControl *string
@@ -12044,6 +12445,82 @@ func (r ResetPasswordResponse) ContentType() string {
 	return ""
 }
 
+type RegisterIdentityUserResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *RecoveryAcceptedResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *BadRequest
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r RegisterIdentityUserResponse) GetJSON202() *RecoveryAcceptedResponse {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RegisterIdentityUserResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RegisterIdentityUserResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RegisterIdentityUserResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r RegisterIdentityUserResponse) GetJSON422() *BadRequest {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RegisterIdentityUserResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r RegisterIdentityUserResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RegisterIdentityUserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RegisterIdentityUserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RegisterIdentityUserResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetCurrentSessionResponse200Headers the declared response headers of an HTTP 200 response for GetCurrentSession
 type GetCurrentSessionResponse200Headers struct {
 	CacheControl *string
@@ -12203,6 +12680,82 @@ func (r RevokeSessionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RevokeSessionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ResendIdentityVerificationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *RecoveryAcceptedResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *BadRequest
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r ResendIdentityVerificationResponse) GetJSON202() *RecoveryAcceptedResponse {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ResendIdentityVerificationResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ResendIdentityVerificationResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ResendIdentityVerificationResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ResendIdentityVerificationResponse) GetJSON422() *BadRequest {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ResendIdentityVerificationResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ResendIdentityVerificationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ResendIdentityVerificationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResendIdentityVerificationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ResendIdentityVerificationResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -17117,6 +17670,32 @@ func (c *ClientWithResponses) ListAuditEventsWithResponse(ctx context.Context, p
 	return ParseListAuditEventsResponse(rsp)
 }
 
+// ActivateIdentityUserWithBodyWithResponse Verify an email and set its password using a single-use activation token.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/activation (the `ActivateIdentityUser` operationId).
+func (c *ClientWithResponses) ActivateIdentityUserWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ActivateIdentityUserResponse, error) {
+	rsp, err := c.ActivateIdentityUserWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseActivateIdentityUserResponse(rsp)
+}
+
+// ActivateIdentityUserWithResponse Verify an email and set its password using a single-use activation token.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/activation (the `ActivateIdentityUser` operationId).
+func (c *ClientWithResponses) ActivateIdentityUserWithResponse(ctx context.Context, body ActivateIdentityUserJSONRequestBody, reqEditors ...RequestEditorFn) (*ActivateIdentityUserResponse, error) {
+	rsp, err := c.ActivateIdentityUser(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseActivateIdentityUserResponse(rsp)
+}
+
 // GetCSRFTokenWithResponse Create or rotate an anonymous pre-auth session and issue a CSRF token.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -17299,6 +17878,32 @@ func (c *ClientWithResponses) ResetPasswordWithResponse(ctx context.Context, bod
 	return ParseResetPasswordResponse(rsp)
 }
 
+// RegisterIdentityUserWithBodyWithResponse Start email verification for a new user without revealing duplicate addresses.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/register (the `RegisterIdentityUser` operationId).
+func (c *ClientWithResponses) RegisterIdentityUserWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterIdentityUserResponse, error) {
+	rsp, err := c.RegisterIdentityUserWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRegisterIdentityUserResponse(rsp)
+}
+
+// RegisterIdentityUserWithResponse Start email verification for a new user without revealing duplicate addresses.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/register (the `RegisterIdentityUser` operationId).
+func (c *ClientWithResponses) RegisterIdentityUserWithResponse(ctx context.Context, body RegisterIdentityUserJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterIdentityUserResponse, error) {
+	rsp, err := c.RegisterIdentityUser(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRegisterIdentityUserResponse(rsp)
+}
+
 // GetCurrentSessionWithResponse Read the authenticated principal and current session projection.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -17336,6 +17941,32 @@ func (c *ClientWithResponses) RevokeSessionWithResponse(ctx context.Context, ses
 		return nil, err
 	}
 	return ParseRevokeSessionResponse(rsp)
+}
+
+// ResendIdentityVerificationWithBodyWithResponse Resend email verification without revealing whether an address is pending.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/verification/resend (the `ResendIdentityVerification` operationId).
+func (c *ClientWithResponses) ResendIdentityVerificationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResendIdentityVerificationResponse, error) {
+	rsp, err := c.ResendIdentityVerificationWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResendIdentityVerificationResponse(rsp)
+}
+
+// ResendIdentityVerificationWithResponse Resend email verification without revealing whether an address is pending.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/verification/resend (the `ResendIdentityVerification` operationId).
+func (c *ClientWithResponses) ResendIdentityVerificationWithResponse(ctx context.Context, body ResendIdentityVerificationJSONRequestBody, reqEditors ...RequestEditorFn) (*ResendIdentityVerificationResponse, error) {
+	rsp, err := c.ResendIdentityVerification(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResendIdentityVerificationResponse(rsp)
 }
 
 // RevokeRoleAssignmentWithBodyWithResponse Revoke a role assignment while preserving the last-manager invariant.
@@ -18962,6 +19593,63 @@ func ParseListAuditEventsResponse(rsp *http.Response) (*ListAuditEventsResponse,
 	return response, nil
 }
 
+// ParseActivateIdentityUserResponse parses an HTTP response from a ActivateIdentityUserWithResponse call
+func ParseActivateIdentityUserResponse(rsp *http.Response) (*ActivateIdentityUserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ActivateIdentityUserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetCSRFTokenResponse parses an HTTP response from a GetCSRFTokenWithResponse call
 func ParseGetCSRFTokenResponse(rsp *http.Response) (*GetCSRFTokenResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -19501,6 +20189,67 @@ func ParseResetPasswordResponse(rsp *http.Response) (*ResetPasswordResponse, err
 	return response, nil
 }
 
+// ParseRegisterIdentityUserResponse parses an HTTP response from a RegisterIdentityUserWithResponse call
+func ParseRegisterIdentityUserResponse(rsp *http.Response) (*RegisterIdentityUserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RegisterIdentityUserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest RecoveryAcceptedResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetCurrentSessionResponse parses an HTTP response from a GetCurrentSessionWithResponse call
 func ParseGetCurrentSessionResponse(rsp *http.Response) (*GetCurrentSessionResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -19627,6 +20376,67 @@ func ParseRevokeSessionResponse(rsp *http.Response) (*RevokeSessionResponse, err
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseResendIdentityVerificationResponse parses an HTTP response from a ResendIdentityVerificationWithResponse call
+func ParseResendIdentityVerificationResponse(rsp *http.Response) (*ResendIdentityVerificationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResendIdentityVerificationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest RecoveryAcceptedResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	}
 

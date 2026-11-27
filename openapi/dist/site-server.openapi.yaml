@@ -14,6 +14,98 @@ servers:
           - https
           - http
 paths:
+  /auth/activation:
+    post:
+      operationId: activateIdentityUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailActivationRequest'
+        required: true
+      responses:
+        '204':
+          description: The email was verified and the password was set.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Verify an email and set its password using a single-use activation token.
+      tags:
+        - Identity
+  /auth/register:
+    post:
+      operationId: registerIdentityUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationRequest'
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryAcceptedResponse'
+          description: The request was accepted regardless of whether the address is already registered.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Start email verification for a new user without revealing duplicate addresses.
+      tags:
+        - Identity
+  /auth/verification/resend:
+    post:
+      operationId: resendIdentityVerification
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationResendRequest'
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryAcceptedResponse'
+          description: The request was accepted regardless of account existence or verification state.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Resend email verification without revealing whether an address is pending.
+      tags:
+        - Identity
   /livez:
     get:
       operationId: getLiveness
@@ -366,6 +458,12 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
       description: The request could not be processed.
+    Forbidden:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+      description: The authenticated principal lacks the required permission.
     InternalServerError:
       content:
         application/json:
@@ -384,7 +482,29 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
       description: The request exceeded its rate limit.
+    Unauthorized:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+      description: Authentication is required or no longer valid.
   schemas:
+    EmailActivationRequest:
+      additionalProperties: false
+      properties:
+        new_password:
+          maxLength: 128
+          minLength: 12
+          type: string
+          writeOnly: true
+        token:
+          minLength: 1
+          type: string
+          writeOnly: true
+      required:
+        - token
+        - new_password
+      type: object
     ErrorEnvelope:
       additionalProperties: false
       properties:
@@ -822,6 +942,29 @@ components:
       required:
         - status
       type: object
+    RecoveryAcceptedResponse:
+      additionalProperties: false
+      properties:
+        status:
+          enum:
+            - accepted
+          type: string
+      required:
+        - status
+      type: object
+    RegistrationRequest:
+      additionalProperties: false
+      properties:
+        display_name:
+          maxLength: 128
+          type: string
+        email:
+          format: email
+          maxLength: 320
+          type: string
+      required:
+        - email
+      type: object
     TranslationCatalogResponse:
       additionalProperties: false
       properties:
@@ -844,3 +987,24 @@ components:
         - version
         - entries
       type: object
+    VerificationResendRequest:
+      additionalProperties: false
+      properties:
+        email:
+          format: email
+          maxLength: 320
+          type: string
+      required:
+        - email
+      type: object
+  securitySchemes:
+    CSRFToken:
+      description: Session-bound CSRF token required for every unsafe method.
+      in: header
+      name: X-CSRF-Token
+      type: apiKey
+    SessionCookie:
+      description: Opaque, server-side session cookie. Production deployments use a __Host- prefixed configured name with Secure, HttpOnly and SameSite=Lax.
+      in: cookie
+      name: go_lang_starter_session
+      type: apiKey

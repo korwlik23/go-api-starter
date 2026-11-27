@@ -17,6 +17,7 @@ import (
 	identityhttp "github.com/korwlik23/go-api-starter/internal/modules/identity/transport/http"
 	"github.com/korwlik23/go-api-starter/internal/platform/config"
 	platformcrypto "github.com/korwlik23/go-api-starter/internal/platform/crypto"
+	"github.com/korwlik23/go-api-starter/internal/platform/database"
 	"github.com/korwlik23/go-api-starter/internal/platform/mail"
 	platformmiddleware "github.com/korwlik23/go-api-starter/internal/platform/middleware"
 	"github.com/korwlik23/go-api-starter/internal/platform/ratelimit"
@@ -28,7 +29,13 @@ const (
 	mfaPendingAbsoluteTTL = 10 * time.Minute
 	mfaEnrollmentTTL      = 10 * time.Minute
 	passwordRecoveryTTL   = 30 * time.Minute
+	userActivationTTL     = 24 * time.Hour
 )
+
+type identityTransactionManager interface {
+	database.Transactor
+	database.ConnectionProvider
+}
 
 type identityRuntime struct {
 	handlers     identityhttp.RouteHandlers
@@ -48,8 +55,9 @@ func buildIdentityRuntime(
 	clientKey platformmiddleware.ClientKeyer,
 	logger *slog.Logger,
 	mailSender mail.Sender,
+	transactions identityTransactionManager,
 ) (identityRuntime, error) {
-	repositories, err := newIdentityRepositories(db)
+	repositories, err := newIdentityRepositories(db, transactions)
 	if err != nil {
 		return identityRuntime{}, err
 	}
@@ -57,7 +65,7 @@ func buildIdentityRuntime(
 	if err != nil {
 		return identityRuntime{}, err
 	}
-	useCases, err := newIdentityUseCases(cfg, repositories, security)
+	useCases, err := newIdentityUseCases(cfg, repositories, security, transactions, mailSender, logger)
 	if err != nil {
 		return identityRuntime{}, err
 	}
@@ -137,16 +145,20 @@ func buildIdentityRuntime(
 }
 
 type identityRepositories struct {
-	users     *identitygorm.UserRepository
-	passwords *identitygorm.PasswordRepository
-	sessions  *identitygorm.SessionRepository
-	attempts  *identitygorm.AuthAttemptRepository
-	mfa       *identitygorm.MFARepository
-	oneTime   *identitygorm.OneTimeTokenRepository
-	profiles  *identitygorm.ProfileRepository
+	users        *identitygorm.UserRepository
+	passwords    *identitygorm.PasswordRepository
+	sessions     *identitygorm.SessionRepository
+	attempts     *identitygorm.AuthAttemptRepository
+	mfa          *identitygorm.MFARepository
+	oneTime      *identitygorm.OneTimeTokenRepository
+	profiles     *identitygorm.ProfileRepository
+	registration *identitygorm.RegistrationRepository
 }
 
-func newIdentityRepositories(db *gormdb.DB) (identityRepositories, error) {
+func newIdentityRepositories(
+	db *gormdb.DB,
+	transactions database.ConnectionProvider,
+) (identityRepositories, error) {
 	users, err := identitygorm.NewUserRepository(db)
 	if err != nil {
 		return identityRepositories{}, err
@@ -175,9 +187,16 @@ func newIdentityRepositories(db *gormdb.DB) (identityRepositories, error) {
 	if err != nil {
 		return identityRepositories{}, err
 	}
+	registration, err := identitygorm.NewRegistrationRepositoryWithDependencies(
+		transactions, db.Dialector.Name(),
+	)
+	if err != nil {
+		return identityRepositories{}, err
+	}
 	return identityRepositories{
 		users: users, passwords: passwords, sessions: sessions,
 		attempts: attempts, mfa: mfa, oneTime: oneTime, profiles: profiles,
+		registration: registration,
 	}, nil
 }
 
@@ -285,21 +304,27 @@ func newIdentitySecurity(cfg config.Config) (identitySecurity, error) {
 }
 
 type identityUseCases struct {
-	createAnonymous *sessionapp.CreateAnonymous
-	login           *authapp.LoginFlow
-	revoke          *sessionapp.Revoke
-	enrollMFA       *mfaapp.Enroller
-	confirmMFA      *mfaapp.Confirmer
-	verifyMFA       *mfaapp.Verifier
-	verifyRecovery  *mfaapp.RecoveryVerifier
-	requestRecovery *authapp.RequestRecovery
-	resetPassword   *authapp.ResetPassword
+	createAnonymous    *sessionapp.CreateAnonymous
+	login              *authapp.LoginFlow
+	revoke             *sessionapp.Revoke
+	enrollMFA          *mfaapp.Enroller
+	confirmMFA         *mfaapp.Confirmer
+	verifyMFA          *mfaapp.Verifier
+	verifyRecovery     *mfaapp.RecoveryVerifier
+	requestRecovery    *authapp.RequestRecovery
+	resetPassword      *authapp.ResetPassword
+	registration       *authapp.Registration
+	resendVerification *authapp.ResendVerification
+	emailActivation    *authapp.EmailActivation
 }
 
 func newIdentityUseCases(
 	cfg config.Config,
 	repositories identityRepositories,
 	security identitySecurity,
+	transactions database.Transactor,
+	mailSender mail.Sender,
+	logger *slog.Logger,
 ) (identityUseCases, error) {
 	attempts, err := authapp.NewAttemptPolicy(authapp.AttemptPolicyDependencies{
 		Repository:           repositories.attempts,
@@ -403,11 +428,47 @@ func newIdentityUseCases(
 	if err != nil {
 		return identityUseCases{}, err
 	}
+	activationFactory, err := authapp.NewActivationTokenFactory(authapp.ActivationFactoryDependencies{
+		Tokens: security.recoveryTokens, Delivery: security.recoveryDelivery,
+		NewID: newRuntimeID, Now: time.Now, TTL: userActivationTTL,
+	})
+	if err != nil {
+		return identityUseCases{}, err
+	}
+	var registration *authapp.Registration
+	var resendVerification *authapp.ResendVerification
+	if cfg.Identity.RegistrationEnabled {
+		registration, err = authapp.NewRegistration(authapp.RegistrationDependencies{
+			Transactions: transactions, Repository: repositories.registration,
+			Activations: activationFactory, Sender: mailSender,
+			NewID: newRuntimeID, Now: time.Now, Origin: cfg.Origins.Public.String(), Logger: logger,
+		})
+		if err != nil {
+			return identityUseCases{}, err
+		}
+		resendVerification, err = authapp.NewResendVerification(authapp.ResendVerificationDependencies{
+			Transactions: transactions, Repository: repositories.registration,
+			Activations: activationFactory, Sender: mailSender,
+			Now: time.Now, Origin: cfg.Origins.Public.String(), Logger: logger,
+		})
+		if err != nil {
+			return identityUseCases{}, err
+		}
+	}
+	emailActivation, err := authapp.NewEmailActivation(authapp.EmailActivationDependencies{
+		Repository: repositories.registration, Tokens: security.recoveryTokens,
+		Passwords: security.passwords, Now: time.Now,
+	})
+	if err != nil {
+		return identityUseCases{}, err
+	}
 	return identityUseCases{
 		createAnonymous: createAnonymous, login: login, revoke: revoke,
 		enrollMFA: enrollMFA, confirmMFA: confirmMFA,
 		verifyMFA: verifyMFA, verifyRecovery: verifyRecovery,
 		requestRecovery: requestRecovery, resetPassword: resetPassword,
+		registration: registration, resendVerification: resendVerification,
+		emailActivation: emailActivation,
 	}, nil
 }
 
@@ -476,10 +537,24 @@ func newIdentityHandlers(
 	if err != nil {
 		return identityhttp.RouteHandlers{}, err
 	}
+	var registrationHandler *identityhttp.RegistrationHandler
+	if useCases.registration != nil {
+		registrationHandler, err = identityhttp.NewRegistrationHandler(useCases.registration)
+		if err != nil {
+			return identityhttp.RouteHandlers{}, err
+		}
+	}
+	verificationHandler, err := identityhttp.NewVerificationHandler(
+		useCases.resendVerification, useCases.emailActivation,
+	)
+	if err != nil {
+		return identityhttp.RouteHandlers{}, err
+	}
 	return identityhttp.RouteHandlers{
 		CSRF: csrfHandler, Login: loginHandler, MFA: mfaHandler,
 		MFAConfirmation: mfaConfirmation, MFAEnrollment: mfaEnrollment,
 		Recovery: recoveryHandler, Session: sessionHandler,
-		SessionQuery: sessionQuery,
+		SessionQuery: sessionQuery, Registration: registrationHandler,
+		Verification: verificationHandler,
 	}, nil
 }

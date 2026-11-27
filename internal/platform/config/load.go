@@ -191,6 +191,11 @@ func Load(lookup LookupFunc) (Config, error) {
 	if cfg.Media.S3.UsePathStyle, err = defaultBoolValue(lookup, "MEDIA_S3_PATH_STYLE", true); err != nil {
 		return Config{}, err
 	}
+	if cfg.Identity.RegistrationEnabled, err = defaultBoolValue(
+		lookup, "IDENTITY_REGISTRATION_ENABLED", false,
+	); err != nil {
+		return Config{}, err
+	}
 	if cfg.Mail.Driver, err = defaultStringValue(lookup, "MAIL_DRIVER", "local"); err != nil {
 		return Config{}, err
 	}

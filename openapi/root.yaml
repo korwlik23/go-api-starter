@@ -36,6 +36,12 @@ paths:
     $ref: ./modules/identity/recovery.yaml#/paths/~1auth~1password~1recovery
   /auth/password/reset:
     $ref: ./modules/identity/recovery.yaml#/paths/~1auth~1password~1reset
+  /auth/register:
+    $ref: ./modules/identity/registration.yaml#/paths/~1auth~1register
+  /auth/verification/resend:
+    $ref: ./modules/identity/registration.yaml#/paths/~1auth~1verification~1resend
+  /auth/activation:
+    $ref: ./modules/identity/registration.yaml#/paths/~1auth~1activation
   /me/profile:
     $ref: ./modules/identity/profile.yaml#/paths/~1me~1profile
   /me/password:

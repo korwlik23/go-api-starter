@@ -22,6 +22,7 @@ type Config struct {
 	Publishing     PublishingConfig
 	Media          MediaConfig
 	Mail           MailConfig
+	Identity       IdentityConfig
 	RateLimits     RateLimitsConfig
 	Redis          RedisConfig
 }
@@ -136,6 +137,10 @@ type SMTPMailConfig struct {
 	Password string
 	From     string
 	TLSMode  string
+}
+
+type IdentityConfig struct {
+	RegistrationEnabled bool
 }
 
 type RateLimitConfig struct {

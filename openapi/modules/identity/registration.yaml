@@ -1,0 +1,94 @@
+paths:
+  /auth/register:
+    post:
+      tags: [Identity]
+      summary: Start email verification for a new user without revealing duplicate addresses.
+      operationId: registerIdentityUser
+      x-surfaces: [admin, site-server]
+      security:
+        - SessionCookie: []
+          CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegistrationRequest' }
+      responses:
+        '202':
+          description: The request was accepted regardless of whether the address is already registered.
+          content:
+            application/json:
+              schema: { $ref: './recovery.yaml#/components/schemas/RecoveryAcceptedResponse' }
+        '400': { $ref: ../../common/errors.yaml#/components/responses/BadRequest }
+        '401': { $ref: ../../common/errors.yaml#/components/responses/Unauthorized }
+        '403': { $ref: ../../common/errors.yaml#/components/responses/Forbidden }
+        '422': { $ref: ../../common/errors.yaml#/components/responses/BadRequest }
+        '429': { $ref: ../../common/errors.yaml#/components/responses/TooManyRequests }
+  /auth/verification/resend:
+    post:
+      tags: [Identity]
+      summary: Resend email verification without revealing whether an address is pending.
+      operationId: resendIdentityVerification
+      x-surfaces: [admin, site-server]
+      security:
+        - SessionCookie: []
+          CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerificationResendRequest' }
+      responses:
+        '202':
+          description: The request was accepted regardless of account existence or verification state.
+          content:
+            application/json:
+              schema: { $ref: './recovery.yaml#/components/schemas/RecoveryAcceptedResponse' }
+        '400': { $ref: ../../common/errors.yaml#/components/responses/BadRequest }
+        '401': { $ref: ../../common/errors.yaml#/components/responses/Unauthorized }
+        '403': { $ref: ../../common/errors.yaml#/components/responses/Forbidden }
+        '422': { $ref: ../../common/errors.yaml#/components/responses/BadRequest }
+        '429': { $ref: ../../common/errors.yaml#/components/responses/TooManyRequests }
+  /auth/activation:
+    post:
+      tags: [Identity]
+      summary: Verify an email and set its password using a single-use activation token.
+      operationId: activateIdentityUser
+      x-surfaces: [admin, site-server]
+      security:
+        - SessionCookie: []
+          CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailActivationRequest' }
+      responses:
+        '204': { description: The email was verified and the password was set. }
+        '400': { $ref: ../../common/errors.yaml#/components/responses/BadRequest }
+        '401': { $ref: ../../common/errors.yaml#/components/responses/Unauthorized }
+        '403': { $ref: ../../common/errors.yaml#/components/responses/Forbidden }
+        '422': { $ref: ../../common/errors.yaml#/components/responses/BadRequest }
+        '429': { $ref: ../../common/errors.yaml#/components/responses/TooManyRequests }
+components:
+  schemas:
+    RegistrationRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
+        display_name: { type: string, maxLength: 128 }
+    VerificationResendRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
+    EmailActivationRequest:
+      type: object
+      additionalProperties: false
+      required: [token, new_password]
+      properties:
+        token: { type: string, minLength: 1, writeOnly: true }
+        new_password: { type: string, minLength: 12, maxLength: 128, writeOnly: true }

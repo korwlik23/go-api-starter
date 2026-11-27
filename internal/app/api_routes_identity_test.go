@@ -20,6 +20,7 @@ func TestIdentityCompositionRegistersTheCompleteContract(t *testing.T) {
 			MFAConfirmation: &identityhttp.MFAConfirmationHandler{},
 			MFAEnrollment:   &identityhttp.MFAEnrollmentHandler{},
 			Recovery:        &identityhttp.RecoveryHandler{},
+			Verification:    &identityhttp.VerificationHandler{},
 			Session:         &identityhttp.SessionHandler{},
 			SessionQuery:    &identityhttp.SessionQueryHandler{},
 		},
@@ -32,11 +33,14 @@ func TestIdentityCompositionRegistersTheCompleteContract(t *testing.T) {
 
 	RegisterIdentityRoutes(router.Group("/api/v1"), runtime)
 
-	require.Len(t, router.Routes(), 12)
+	require.Len(t, router.Routes(), 13)
 	require.Contains(t, routeKeys(router), "GET /api/v1/auth/csrf")
 	require.Contains(t, routeKeys(router), "POST /api/v1/auth/login")
 	require.Contains(t, routeKeys(router), "POST /api/v1/auth/mfa/verify")
 	require.Contains(t, routeKeys(router), "DELETE /api/v1/auth/sessions/:session_id")
+	require.Contains(t, routeKeys(router), "POST /api/v1/auth/activation")
+	require.NotContains(t, routeKeys(router), "POST /api/v1/auth/register")
+	require.NotContains(t, routeKeys(router), "POST /api/v1/auth/verification/resend")
 }
 
 func routeKeys(router *gin.Engine) []string {
