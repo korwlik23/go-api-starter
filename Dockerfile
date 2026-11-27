@@ -21,13 +21,16 @@ FROM docker.io/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e08478660
 
 RUN apk add --no-cache ca-certificates tzdata \
     && addgroup -S -g 65532 app \
-    && adduser -S -D -H -u 65532 -G app app
+    && adduser -S -D -H -u 65532 -G app app \
+    && install -d -o 65532 -g 65532 /app/var
 WORKDIR /app
 COPY --from=build --chown=65532:65532 /out/api /app/api
 COPY --from=build --chown=65532:65532 /out/bootstrap /app/bootstrap
 COPY --from=build --chown=65532:65532 /out/migrate /app/migrate
 COPY --from=build --chown=65532:65532 /out/seed /app/seed
 COPY --from=build --chown=65532:65532 /out/healthcheck /app/healthcheck
+# InfraStack จับว่าต้องรัน bootstrap ใหม่จากไฟล์นี้ (DEPLOY_SEED_PATHS) — เพิ่มเลขเมื่อ bootstrap ต้องรันซ้ำ
+COPY deploy/infra-stack/bootstrap.version /app/deploy/infra-stack/bootstrap.version
 
 USER 65532:65532
 EXPOSE 8080

@@ -44,7 +44,7 @@ func TestRuntimeImageSupportsInfraStackRollingDeploy(t *testing.T) {
 		t.Errorf("runtime stage must be a digest-pinned alpine image, got %q", runtimeFrom)
 	}
 	dockerfile := string(contents)
-	for _, expected := range []string{"USER 65532:65532", "WORKDIR /app"} {
+	for _, expected := range []string{"USER 65532:65532", "WORKDIR /app", "install -d -o 65532 -g 65532 /app/var"} {
 		if !strings.Contains(dockerfile, expected) {
 			t.Errorf("Dockerfile is missing %q", expected)
 		}
