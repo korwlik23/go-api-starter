@@ -42,6 +42,8 @@ func TestOpenAPISurfaceIsolation(t *testing.T) {
 	}
 	require.ElementsMatch(t, []string{
 		"assignRole", "confirmMFAEnrollment", "createLocale", "enrollMFA", "getCSRFToken",
+		"activateIdentityUser", "createAdminUser", "registerIdentityUser", "requestAdminUserPasswordReset",
+		"resendIdentityVerification", "updateAdminUser",
 		"getCurrentAccount", "getCurrentSession", "getEffectivePermissions",
 		"getLocalePreferences", "getMFAChallenge", "getTranslationCatalog",
 		"grantRolePermission", "listAuthorizationRoles", "listEnabledModules",
@@ -65,12 +67,13 @@ func TestOpenAPISurfaceIsolation(t *testing.T) {
 		"exportTranslationCatalog", "importTranslationCatalog",
 	}, surfaces["admin"])
 	require.ElementsMatch(t, []string{
-		"exchangePublicPreview", "getPublicContent", "getPublicMenu", "getPublicPost",
+		"exchangePublicPreview", "getPublicContent", "getPublicMenu", "getPublicPost", "getPublicSiteSettings",
 		"getTranslationCatalog", "listLocales", "listPublicPosts",
 	}, surfaces["public"])
 	require.ElementsMatch(t, []string{
-		"exchangePublicPreview", "getLiveness", "getPublicContent", "getPublicMenu",
-		"getPublicPost", "getReadiness", "getTranslationCatalog", "listLocales", "listPublicPosts",
+		"activateIdentityUser", "exchangePublicPreview", "getLiveness", "getPublicContent", "getPublicMenu",
+		"getPublicPost", "getPublicSiteSettings", "getReadiness", "getTranslationCatalog", "listLocales",
+		"listPublicPosts", "registerIdentityUser", "resendIdentityVerification",
 	}, surfaces["site-server"])
 }
 
@@ -78,6 +81,8 @@ func TestGeneratedSurfaceBundlesContainOnlyTheirOperations(t *testing.T) {
 	expected := map[string][]string{
 		"admin": {
 			"assignRole", "confirmMFAEnrollment", "createLocale", "enrollMFA", "getCSRFToken",
+			"activateIdentityUser", "createAdminUser", "registerIdentityUser", "requestAdminUserPasswordReset",
+			"resendIdentityVerification", "updateAdminUser",
 			"getCurrentAccount", "getCurrentSession", "getEffectivePermissions",
 			"getLocalePreferences", "getMFAChallenge", "getTranslationCatalog",
 			"grantRolePermission", "listAuthorizationRoles", "listEnabledModules",
@@ -101,12 +106,13 @@ func TestGeneratedSurfaceBundlesContainOnlyTheirOperations(t *testing.T) {
 			"exportTranslationCatalog", "importTranslationCatalog",
 		},
 		"public": {
-			"exchangePublicPreview", "getPublicContent", "getPublicMenu", "getPublicPost",
+			"exchangePublicPreview", "getPublicContent", "getPublicMenu", "getPublicPost", "getPublicSiteSettings",
 			"getTranslationCatalog", "listLocales", "listPublicPosts",
 		},
 		"site-server": {
-			"exchangePublicPreview", "getLiveness", "getPublicContent", "getPublicMenu",
-			"getPublicPost", "getReadiness", "getTranslationCatalog", "listLocales", "listPublicPosts",
+			"activateIdentityUser", "exchangePublicPreview", "getLiveness", "getPublicContent", "getPublicMenu",
+			"getPublicPost", "getPublicSiteSettings", "getReadiness", "getTranslationCatalog", "listLocales",
+			"listPublicPosts", "registerIdentityUser", "resendIdentityVerification",
 		},
 	}
 
