@@ -14,22 +14,23 @@ type localeRow struct {
 }
 
 func (s *store) seedLocalization(ctx context.Context) (map[string]string, error) {
-	localeIDs := make(map[string]string, 3)
+	localeIDs := make(map[string]string, 4)
 	localeDefinitions := []struct {
-		tag, name, fallback string
-		enabled, selectable bool
-		defaultSlot         any
+		tag, name, direction, fallback string
+		enabled, selectable            bool
+		defaultSlot                    any
 	}{
-		{tag: "th", name: "ไทย", enabled: true, selectable: true, defaultSlot: int16(1)},
-		{tag: "en", name: "English", enabled: true, selectable: true, defaultSlot: nil},
-		{tag: "ja", name: "日本語", fallback: "en", enabled: true, selectable: false, defaultSlot: nil},
+		{tag: "th", name: "ไทย", direction: "ltr", enabled: true, selectable: true, defaultSlot: int16(1)},
+		{tag: "en", name: "English", direction: "ltr", enabled: true, selectable: true, defaultSlot: nil},
+		{tag: "ja", name: "日本語", direction: "ltr", fallback: "en", enabled: true, selectable: false, defaultSlot: nil},
+		{tag: "ar", name: "العربية", direction: "rtl", fallback: "en", enabled: true, selectable: true, defaultSlot: nil},
 	}
 	for _, definition := range localeDefinitions {
 		var row localeRow
 		result := s.db.WithContext(ctx).Table("locales").Select("id", "tag").Where("tag = ?", definition.tag).Take(&row)
 		if isNotFound(result.Error) {
 			values := map[string]any{
-				"id": s.ids.Locale(definition.tag), "tag": definition.tag, "name": definition.name, "direction": "ltr",
+				"id": s.ids.Locale(definition.tag), "tag": definition.tag, "name": definition.name, "direction": definition.direction,
 				"enabled": definition.enabled, "user_selectable": definition.selectable, "default_slot": definition.defaultSlot, "version": int64(1),
 			}
 			if definition.fallback != "" {
@@ -43,7 +44,7 @@ func (s *store) seedLocalization(ctx context.Context) (map[string]string, error)
 			return nil, result.Error
 		} else {
 			values := map[string]any{
-				"name": definition.name, "direction": "ltr", "enabled": definition.enabled,
+				"name": definition.name, "direction": definition.direction, "enabled": definition.enabled,
 				"user_selectable": definition.selectable, "default_slot": definition.defaultSlot, "version": int64(1),
 			}
 			if definition.fallback != "" {
@@ -55,7 +56,7 @@ func (s *store) seedLocalization(ctx context.Context) (map[string]string, error)
 		}
 		localeIDs[definition.tag] = row.ID.String()
 	}
-	if localeIDs["ja"] == "" || localeIDs["en"] == "" {
+	if localeIDs["ja"] == "" || localeIDs["en"] == "" || localeIDs["ar"] == "" {
 		return nil, fmt.Errorf("seed locale IDs are incomplete")
 	}
 

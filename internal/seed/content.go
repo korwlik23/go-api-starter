@@ -17,6 +17,8 @@ type contentFixture struct {
 
 var demoContent = []contentFixture{
 	{Key: "home", Kind: "page", Status: "published"},
+	{Key: "privacy", Kind: "page", Status: "published"},
+	{Key: "terms", Kind: "page", Status: "published"},
 	{Key: "about", Kind: "page", Status: "draft"},
 	{Key: "review-article", Kind: "post", Status: "review"},
 	{Key: "release-notes", Kind: "post", Status: "scheduled"},
@@ -45,7 +47,7 @@ func (s *store) seedContent(
 
 	translationIDs := make(map[string]string)
 	for _, item := range demoContent {
-		for _, tag := range []string{"th", "en", "ja"} {
+		for _, tag := range []string{"th", "en", "ja", "ar"} {
 			if !translationIncluded(item.Key, tag) {
 				continue
 			}
@@ -60,14 +62,14 @@ func (s *store) seedContent(
 				publishedAt = seedPublishedAt
 			}
 			title := contentTitle(item.Key, tag)
-			blocks, marshalErr := json.Marshal([]map[string]any{{"type": "text", "data": map[string]any{"text": title + " — local fixture"}}})
+			blocks, marshalErr := json.Marshal([]map[string]any{{"type": "text", "data": map[string]any{"text": contentBody(item.Key, tag)}}})
 			if marshalErr != nil {
 				return marshalErr
 			}
 			values := map[string]any{
 				"id": translationID, "account_id": seed.AccountID, "content_id": contentIDs[item.Key], "locale_id": localeIDs[tag],
-				"slug": contentSlug(item.Key, tag), "path": contentPath(item.Key, tag), "title": title, "excerpt": "Seeded content for local CMS testing.",
-				"blocks": json.RawMessage(blocks), "seo_title": title + " | Go Starter", "seo_description": "Local CMS demo content with SEO, GEO and AEO metadata.",
+				"slug": contentSlug(item.Key, tag), "path": contentPath(item.Key, tag), "title": title, "excerpt": contentExcerpt(item.Key, tag),
+				"blocks": json.RawMessage(blocks), "seo_title": title + " | Go Starter", "seo_description": contentSEODescription(item.Key, tag),
 				"geo_region": "Bangkok", "geo_locality": "Bangkok", "aeo_question": "What is this page?", "aeo_answer": "A local Go starter demo page.",
 				"status": status, "version": int64(1), "published_at": publishedAt,
 			}
@@ -100,19 +102,49 @@ func (s *store) seedContent(
 var seedPublishedAt = time.Date(2026, 1, 15, 9, 0, 0, 0, time.UTC)
 
 func translationIncluded(contentKey, tag string) bool {
-	if contentKey == "about" && tag == "ja" {
-		return true
+	switch contentKey {
+	case "privacy", "terms":
+		return tag == "th" || tag == "en" || tag == "ar"
+	case "home":
+		return tag == "th" || tag == "en" || tag == "ja"
+	case "about":
+		return tag == "en" || tag == "ja"
+	default:
+		return tag == "en"
 	}
-	return contentKey == "home" || (contentKey != "home" && tag == "en")
 }
 
 func contentTitle(key, tag string) string {
+	if copy, ok := localizedLegalCopy(key, tag); ok {
+		return copy.Title
+	}
 	values := map[string]string{
 		"home:th": "หน้าแรก Go Starter", "home:en": "Go Starter Home", "home:ja": "Go Starter ホーム",
 		"about:th": "เกี่ยวกับ Go Starter", "about:en": "About Go Starter", "about:ja": "Go Starterについて",
 		"review-article:en": "Review workflow article", "release-notes:en": "Scheduled release notes", "archive-guide:en": "Archived guide",
 	}
 	return values[key+":"+tag]
+}
+
+func contentBody(key, tag string) string {
+	if copy, ok := localizedLegalCopy(key, tag); ok {
+		return copy.Body
+	}
+	return contentTitle(key, tag) + " — local fixture"
+}
+
+func contentExcerpt(key, tag string) string {
+	if copy, ok := localizedLegalCopy(key, tag); ok {
+		return copy.Excerpt
+	}
+	return "Seeded content for local CMS testing."
+}
+
+func contentSEODescription(key, tag string) string {
+	if copy, ok := localizedLegalCopy(key, tag); ok {
+		return copy.SEODescription
+	}
+	return "Local CMS demo content with SEO, GEO and AEO metadata."
 }
 
 func contentSlug(key, tag string) string {
