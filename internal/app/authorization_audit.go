@@ -150,6 +150,36 @@ func (adapter authorizationAuditAdapter) RecordUserStatusChange(
 	return err
 }
 
+func (adapter authorizationAuditAdapter) RecordAdminUserLifecycle(
+	ctx context.Context,
+	event identityapp.AdminUserLifecycleAuditEvent,
+) error {
+	if adapter.appender == nil || ctx == nil || event.ActorUserID == "" || event.UserID == "" {
+		return ErrInvalidAuthorizationAuditAdapter
+	}
+	switch event.Action {
+	case "identity.user.created", "identity.user.updated", "identity.user.password_reset.requested":
+	default:
+		return ErrInvalidAuthorizationAuditAdapter
+	}
+	if event.Status != "" && event.Status != "active" && event.Status != "disabled" {
+		return ErrInvalidAuthorizationAuditAdapter
+	}
+	data := map[string]any{"user_id": event.UserID}
+	if event.Status != "" {
+		data["status"] = string(event.Status)
+	}
+	if event.ProfileVersion > 0 {
+		data["profile_version"] = event.ProfileVersion
+	}
+	_, err := adapter.appender.Execute(ctx, auditapp.AppendCommand{
+		Scope:  auditdomain.ScopeSystem,
+		Actor:  auditdomain.Actor{Type: auditdomain.ActorUser, ID: event.ActorUserID},
+		Action: event.Action, RequestID: event.RequestID, Data: data,
+	})
+	return err
+}
+
 func (adapter authorizationAuditAdapter) RecordMembershipStatusChange(
 	ctx context.Context,
 	event accountsapp.MembershipAuditEvent,
@@ -231,6 +261,7 @@ var _ authorizationapp.RoleAssignmentAuditor = authorizationAuditAdapter{}
 var _ authorizationapp.GrantRolePermissionAuditor = authorizationAuditAdapter{}
 var _ authorizationapp.RoleManagementAuditor = authorizationAuditAdapter{}
 var _ identityapp.AdminUserAuditor = authorizationAuditAdapter{}
+var _ identityapp.AdminUserLifecycleAuditor = authorizationAuditAdapter{}
 var _ accountsapp.MembershipAuditor = authorizationAuditAdapter{}
 var _ localizationapp.LocaleManagementAuditor = authorizationAuditAdapter{}
 var _ catalogapp.CatalogAuditor = authorizationAuditAdapter{}

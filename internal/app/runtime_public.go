@@ -154,7 +154,7 @@ func buildPublicRuntime(
 		clientKey,
 		logger,
 		mailSender,
-		authorization.transactions,
+		authorization,
 	)
 	if err != nil {
 		return fail(err)

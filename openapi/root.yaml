@@ -58,6 +58,8 @@ paths:
     $ref: ./modules/identity/admin-users.yaml#/paths/~1users~1{user_id}
   /users/{user_id}/status:
     $ref: ./modules/identity/admin-users.yaml#/paths/~1users~1{user_id}~1status
+  /users/{user_id}/password/reset:
+    $ref: ./modules/identity/admin-users.yaml#/paths/~1users~1{user_id}~1password~1reset
   /authorization/effective-permissions:
     $ref: ./modules/authorization/permissions.yaml#/paths/~1authorization~1effective-permissions
   /authorization/roles:

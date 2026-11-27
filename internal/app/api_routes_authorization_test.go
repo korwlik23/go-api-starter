@@ -8,10 +8,12 @@ import (
 
 	"github.com/gin-gonic/gin"
 	accountshttp "github.com/korwlik23/go-api-starter/internal/modules/accounts/transport/http"
+	audithttp "github.com/korwlik23/go-api-starter/internal/modules/audit/transport/http"
 	authorizationapp "github.com/korwlik23/go-api-starter/internal/modules/authorization/application"
 	authorizationdomain "github.com/korwlik23/go-api-starter/internal/modules/authorization/domain"
 	"github.com/korwlik23/go-api-starter/internal/modules/authorization/ports"
 	authorizationhttp "github.com/korwlik23/go-api-starter/internal/modules/authorization/transport/http"
+	identityhttp "github.com/korwlik23/go-api-starter/internal/modules/identity/transport/http"
 	operationshttp "github.com/korwlik23/go-api-starter/internal/modules/operations/transport/http"
 	"github.com/stretchr/testify/require"
 )
@@ -102,6 +104,47 @@ func TestAuthorizationCompositionAppliesIdentitySecurityBeforePermissionGuards(
 	request := httptest.NewRequest(nethttp.MethodGet, "/api/v1/account", nil)
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
+
+	require.Equal(t, nethttp.StatusUnauthorized, response.Code)
+	require.False(t, guardReached)
+}
+
+func TestAdministrationCompositionRegistersLifecycleRoutesBehindSeparateGuards(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	noOp := func(ctx *gin.Context) { ctx.Next() }
+	RegisterAdministrationRoutes(router.Group("/api/v1"), authorizationRuntime{
+		adminUsers: &identityhttp.AdminUserHandler{}, adminUserReadGuard: noOp,
+		adminUserCreateGuard: noOp, adminUserUpdateGuard: noOp, adminUserPasswordResetGuard: noOp,
+		memberships: &accountshttp.MembershipHandler{}, auditEvents: &audithttp.EventHandler{},
+		membershipReadGuard: noOp, membershipManageGuard: noOp, auditEventsReadGuard: noOp,
+	}, identityRuntime{
+		authenticate: noOp, csrf: noOp, adminUserLifecycle: &identityhttp.AdminUserLifecycleHandler{},
+	})
+
+	require.Contains(t, routeKeys(router), "POST /api/v1/users")
+	require.Contains(t, routeKeys(router), "PATCH /api/v1/users/:user_id")
+	require.Contains(t, routeKeys(router), "POST /api/v1/users/:user_id/password/reset")
+	require.Contains(t, routeKeys(router), "PATCH /api/v1/users/:user_id/status")
+}
+
+func TestAdministrationLifecycleRoutesAuthenticateBeforePermissionGuards(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	guardReached := false
+	guard := func(ctx *gin.Context) { guardReached = true; ctx.Next() }
+	authenticate := func(ctx *gin.Context) { ctx.AbortWithStatus(nethttp.StatusUnauthorized) }
+	RegisterAdministrationRoutes(router.Group("/api/v1"), authorizationRuntime{
+		adminUsers: &identityhttp.AdminUserHandler{}, adminUserReadGuard: guard,
+		adminUserCreateGuard: guard, adminUserUpdateGuard: guard, adminUserPasswordResetGuard: guard,
+		memberships: &accountshttp.MembershipHandler{}, auditEvents: &audithttp.EventHandler{},
+		membershipReadGuard: guard, membershipManageGuard: guard, auditEventsReadGuard: guard,
+	}, identityRuntime{
+		authenticate: authenticate, csrf: func(ctx *gin.Context) { ctx.Next() },
+		adminUserLifecycle: &identityhttp.AdminUserLifecycleHandler{},
+	})
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(nethttp.MethodPost, "/api/v1/users", nil))
 
 	require.Equal(t, nethttp.StatusUnauthorized, response.Code)
 	require.False(t, guardReached)

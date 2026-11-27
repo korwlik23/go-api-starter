@@ -30,6 +30,7 @@ type adminUserRecord struct {
 	NormalizedEmail      string        `gorm:"column:normalized_email"`
 	Status               string        `gorm:"column:status"`
 	AuthorizationVersion int64         `gorm:"column:authorization_version"`
+	EmailVerified        bool          `gorm:"column:email_verified"`
 	CreatedAt            time.Time     `gorm:"column:created_at"`
 	UpdatedAt            time.Time     `gorm:"column:updated_at"`
 	MembershipCount      int64         `gorm:"column:membership_count"`
@@ -122,7 +123,7 @@ func (repository *AdminUserQueryRepository) FindAdminUser(
 	}
 	var record adminUserRecord
 	if err := repository.db.WithContext(ctx).Table("users").
-		Select("id, normalized_email, status, authorization_version, created_at, updated_at").
+		Select("id, normalized_email, status, authorization_version, email_verified_at IS NOT NULL AS email_verified, created_at, updated_at").
 		Where("id = ?", encodedID).First(&record).Error; errors.Is(err, gormdb.ErrRecordNotFound) {
 		return ports.AdminUserDetail{}, ports.ErrUserNotFound
 	} else if err != nil {
@@ -133,6 +134,16 @@ func (repository *AdminUserQueryRepository) FindAdminUser(
 		CreatedAt: record.CreatedAt, UpdatedAt: record.UpdatedAt}
 	if user.ID == "" || !validUserStatus(user.Status) || user.AuthorizationVersion < 1 ||
 		user.CreatedAt.IsZero() || user.UpdatedAt.IsZero() {
+		return ports.AdminUserDetail{}, ports.ErrInvalidAdminUserQuery
+	}
+	var profile profileRecord
+	if err := repository.db.WithContext(ctx).Where("user_id = ?", encodedID).First(&profile).Error; errors.Is(err, gormdb.ErrRecordNotFound) {
+		return ports.AdminUserDetail{}, ports.ErrInvalidAdminUserQuery
+	} else if err != nil {
+		return ports.AdminUserDetail{}, fmt.Errorf("find admin user profile: %w", err)
+	}
+	mappedProfile := profileFromRecord(profile)
+	if mappedProfile.UserID != user.ID || mappedProfile.Version < 1 || mappedProfile.CreatedAt.IsZero() || mappedProfile.UpdatedAt.IsZero() {
 		return ports.AdminUserDetail{}, ports.ErrInvalidAdminUserQuery
 	}
 	var memberships []adminMembershipRecord
@@ -154,7 +165,7 @@ func (repository *AdminUserQueryRepository) FindAdminUser(
 			AccountSlug: membership.AccountSlug, Status: membership.Status, AuthorizationVersion: membership.AuthorizationVersion,
 			CreatedAt: membership.CreatedAt, UpdatedAt: membership.UpdatedAt})
 	}
-	return ports.AdminUserDetail{User: user, Memberships: items}, nil
+	return ports.AdminUserDetail{User: user, Profile: mappedProfile, EmailVerified: record.EmailVerified, Memberships: items}, nil
 }
 
 type AdminUserCommandRepository struct {

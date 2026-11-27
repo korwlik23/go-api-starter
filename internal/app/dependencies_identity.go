@@ -38,13 +38,14 @@ type identityTransactionManager interface {
 }
 
 type identityRuntime struct {
-	handlers     identityhttp.RouteHandlers
-	mailSender   mail.Sender
-	profile      *identityhttp.ProfileHandler
-	password     *identityhttp.PasswordHandler
-	rateLimits   identityhttp.RateLimits
-	authenticate gin.HandlerFunc
-	csrf         gin.HandlerFunc
+	handlers           identityhttp.RouteHandlers
+	mailSender         mail.Sender
+	profile            *identityhttp.ProfileHandler
+	password           *identityhttp.PasswordHandler
+	adminUserLifecycle *identityhttp.AdminUserLifecycleHandler
+	rateLimits         identityhttp.RateLimits
+	authenticate       gin.HandlerFunc
+	csrf               gin.HandlerFunc
 }
 
 func buildIdentityRuntime(
@@ -55,8 +56,9 @@ func buildIdentityRuntime(
 	clientKey platformmiddleware.ClientKeyer,
 	logger *slog.Logger,
 	mailSender mail.Sender,
-	transactions identityTransactionManager,
+	authorization authorizationRuntime,
 ) (identityRuntime, error) {
+	transactions := authorization.transactions
 	repositories, err := newIdentityRepositories(db, transactions)
 	if err != nil {
 		return identityRuntime{}, err
@@ -108,6 +110,39 @@ func buildIdentityRuntime(
 	if err != nil {
 		return identityRuntime{}, err
 	}
+	adminUserQuery, err := identitygorm.NewAdminUserQueryRepository(db)
+	if err != nil {
+		return identityRuntime{}, err
+	}
+	adminUserCommands, err := identitygorm.NewTransactionalAdminUserCommandRepository(
+		transactions, db.Dialector.Name(),
+	)
+	if err != nil {
+		return identityRuntime{}, err
+	}
+	adminPasswordResetFactory, err := authapp.NewAdminPasswordResetFactory(authapp.PasswordResetFactoryDependencies{
+		Tokens: security.recoveryTokens, Delivery: security.recoveryDelivery,
+		NewID: newRuntimeID, Now: time.Now, TTL: passwordRecoveryTTL,
+	})
+	if err != nil {
+		return identityRuntime{}, err
+	}
+	adminUserLifecycleService, err := identityapp.NewAdminUserLifecycleService(identityapp.AdminUserLifecycleDependencies{
+		Transactions: transactions, Authorizer: authorization.systemAuthorizer,
+		Query: adminUserQuery, Registration: repositories.registration,
+		Commands:    adminUserCommands,
+		Auditor:     authorizationAuditAdapter{appender: authorization.auditor},
+		Activations: useCases.activationFactory, PasswordResets: adminPasswordResetFactory,
+		Sender: mailSender, NewID: newRuntimeID, Now: time.Now,
+		Origin: cfg.Origins.Public.String(), Logger: logger,
+	})
+	if err != nil {
+		return identityRuntime{}, err
+	}
+	adminUserLifecycle, err := identityhttp.NewAdminUserLifecycleHandler(adminUserLifecycleService)
+	if err != nil {
+		return identityRuntime{}, err
+	}
 	authenticate, err := platformmiddleware.NewSessionAuthentication(
 		platformmiddleware.SessionAuthenticationConfig{
 			CookieName:            cookie.Name(),
@@ -139,7 +174,8 @@ func buildIdentityRuntime(
 		return identityRuntime{}, err
 	}
 	return identityRuntime{
-		handlers: handlers, mailSender: mailSender, profile: profileHandler, password: passwordHandler, rateLimits: rateLimits,
+		handlers: handlers, mailSender: mailSender, profile: profileHandler, password: passwordHandler,
+		adminUserLifecycle: adminUserLifecycle, rateLimits: rateLimits,
 		authenticate: authenticate, csrf: csrf,
 	}, nil
 }
@@ -316,6 +352,7 @@ type identityUseCases struct {
 	registration       *authapp.Registration
 	resendVerification *authapp.ResendVerification
 	emailActivation    *authapp.EmailActivation
+	activationFactory  *authapp.ActivationTokenFactory
 }
 
 func newIdentityUseCases(
@@ -468,7 +505,7 @@ func newIdentityUseCases(
 		verifyMFA: verifyMFA, verifyRecovery: verifyRecovery,
 		requestRecovery: requestRecovery, resetPassword: resetPassword,
 		registration: registration, resendVerification: resendVerification,
-		emailActivation: emailActivation,
+		emailActivation: emailActivation, activationFactory: activationFactory,
 	}, nil
 }
 

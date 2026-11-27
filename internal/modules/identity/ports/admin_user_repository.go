@@ -9,8 +9,9 @@ import (
 )
 
 var (
-	ErrInvalidAdminUserQuery = errors.New("invalid admin user query")
-	ErrAdminUserConflict     = errors.New("admin user version conflict")
+	ErrInvalidAdminUserQuery            = errors.New("invalid admin user query")
+	ErrAdminUserConflict                = errors.New("admin user version conflict")
+	ErrAdminUserPasswordResetNotAllowed = errors.New("admin user password reset is not allowed")
 )
 
 type AdminUserListFilter struct {
@@ -45,8 +46,10 @@ type AdminUserMembership struct {
 }
 
 type AdminUserDetail struct {
-	User        domain.User
-	Memberships []AdminUserMembership
+	User          domain.User
+	Profile       domain.Profile
+	EmailVerified bool
+	Memberships   []AdminUserMembership
 }
 
 type AdminUserQueryRepository interface {
@@ -56,4 +59,26 @@ type AdminUserQueryRepository interface {
 
 type AdminUserCommandRepository interface {
 	UpdateUserStatus(context.Context, string, int64, domain.UserStatus, time.Time) (domain.User, error)
+}
+
+type UpdateAdminUserCommand struct {
+	UserID                       string
+	ExpectedAuthorizationVersion int64
+	ExpectedProfileVersion       int64
+	Status                       domain.UserStatus
+	Profile                      domain.Profile
+	Now                          time.Time
+}
+
+type IssueAdminPasswordResetCommand struct {
+	UserID                       string
+	ExpectedAuthorizationVersion int64
+	Token                        domain.OneTimeToken
+	Delivery                     domain.EncryptedTokenDelivery
+	Now                          time.Time
+}
+
+type AdminUserLifecycleCommandRepository interface {
+	UpdateAdminUser(context.Context, UpdateAdminUserCommand) (domain.User, domain.Profile, error)
+	IssueAdminPasswordReset(context.Context, IssueAdminPasswordResetCommand) error
 }

@@ -84,7 +84,7 @@ func (service *AdminUserService) UpdateStatus(ctx context.Context, command Updat
 	if service == nil || ctx == nil || strings.TrimSpace(command.ActorUserID) == "" || strings.TrimSpace(command.UserID) == "" || command.ExpectedVersion < 1 || !validAdminUserStatus(command.Status) {
 		return identitydomain.User{}, ErrInvalidAdminUserCommand
 	}
-	if !service.allowed(ctx, command.ActorUserID, identitymodule.PermissionUsersManageSystem) {
+	if !service.allowed(ctx, command.ActorUserID, identitymodule.PermissionUsersUpdateSystem) {
 		return identitydomain.User{}, ErrAdminUserDenied
 	}
 	err = service.transactions.WithinTransaction(ctx, func(tx context.Context) error {

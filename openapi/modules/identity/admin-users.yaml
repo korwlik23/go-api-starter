@@ -1,5 +1,30 @@
 paths:
   /users:
+    post:
+      tags: [Identity]
+      summary: Create an account and send a set-password invitation without exposing a password.
+      operationId: createAdminUser
+      x-surfaces: [admin]
+      x-required-permission: identity.users.create.system
+      security:
+        - SessionCookie: []
+          CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminUserCreateRequest' }
+      responses:
+        '201':
+          description: The user was created and an activation link was sent.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserDetailResponse' }
+        '400': { $ref: ../../common/errors.yaml#/components/responses/BadRequest }
+        '401': { $ref: ../../common/errors.yaml#/components/responses/Unauthorized }
+        '403': { $ref: ../../common/errors.yaml#/components/responses/Forbidden }
+        '409': { $ref: ../../common/errors.yaml#/components/responses/Conflict }
+        '422': { $ref: ../../common/errors.yaml#/components/responses/BadRequest }
     get:
       tags: [Identity]
       summary: List users for system administration.
@@ -50,13 +75,44 @@ paths:
         '401': { $ref: ../../common/errors.yaml#/components/responses/Unauthorized }
         '403': { $ref: ../../common/errors.yaml#/components/responses/Forbidden }
         '404': { $ref: ../../common/errors.yaml#/components/responses/NotFound }
+    patch:
+      tags: [Identity]
+      summary: Update a user's profile and status with optimistic concurrency.
+      operationId: updateAdminUser
+      x-surfaces: [admin]
+      x-required-permission: identity.users.update.system
+      security:
+        - SessionCookie: []
+          CSRFToken: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminUserUpdateRequest' }
+      responses:
+        '200':
+          description: The profile and status were updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserDetailResponse' }
+        '400': { $ref: ../../common/errors.yaml#/components/responses/BadRequest }
+        '401': { $ref: ../../common/errors.yaml#/components/responses/Unauthorized }
+        '403': { $ref: ../../common/errors.yaml#/components/responses/Forbidden }
+        '404': { $ref: ../../common/errors.yaml#/components/responses/NotFound }
+        '409': { $ref: ../../common/errors.yaml#/components/responses/Conflict }
+        '422': { $ref: ../../common/errors.yaml#/components/responses/BadRequest }
   /users/{user_id}/status:
     patch:
       tags: [Identity]
       summary: Change user status with optimistic concurrency.
       operationId: updateAdminUserStatus
       x-surfaces: [admin]
-      x-required-permission: identity.users.manage.system
+      x-required-permission: identity.users.update.system
       security:
         - SessionCookie: []
           CSRFToken: []
@@ -80,8 +136,66 @@ paths:
         '403': { $ref: ../../common/errors.yaml#/components/responses/Forbidden }
         '404': { $ref: ../../common/errors.yaml#/components/responses/NotFound }
         '409': { $ref: ../../common/errors.yaml#/components/responses/Conflict }
+  /users/{user_id}/password/reset:
+    post:
+      tags: [Identity]
+      summary: Send a password-reset link and immediately invalidate the user's sessions.
+      operationId: requestAdminUserPasswordReset
+      x-surfaces: [admin]
+      x-required-permission: identity.users.password_reset.system
+      security:
+        - SessionCookie: []
+          CSRFToken: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        '202':
+          description: The reset link was issued and existing sessions were invalidated.
+          content:
+            application/json:
+              schema: { $ref: './recovery.yaml#/components/schemas/RecoveryAcceptedResponse' }
+        '400': { $ref: ../../common/errors.yaml#/components/responses/BadRequest }
+        '401': { $ref: ../../common/errors.yaml#/components/responses/Unauthorized }
+        '403': { $ref: ../../common/errors.yaml#/components/responses/Forbidden }
+        '404': { $ref: ../../common/errors.yaml#/components/responses/NotFound }
+        '409': { $ref: ../../common/errors.yaml#/components/responses/Conflict }
+        '422': { $ref: ../../common/errors.yaml#/components/responses/BadRequest }
 components:
   schemas:
+    AdminUserCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [email, display_name, timezone, preferred_locale]
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
+        display_name: { type: string, maxLength: 128 }
+        timezone: { type: string, maxLength: 64 }
+        preferred_locale: { type: string, maxLength: 32 }
+    AdminUserUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [status, expected_version, expected_profile_version, display_name, timezone, preferred_locale]
+      properties:
+        status: { type: string, enum: [active, disabled] }
+        expected_version: { type: integer, minimum: 1 }
+        expected_profile_version: { type: integer, minimum: 1 }
+        display_name: { type: string, maxLength: 128 }
+        timezone: { type: string, maxLength: 64 }
+        preferred_locale: { type: string, maxLength: 32 }
+    AdminUserProfileResponse:
+      type: object
+      additionalProperties: false
+      required: [display_name, timezone, preferred_locale, version, created_at, updated_at]
+      properties:
+        display_name: { type: string, maxLength: 128 }
+        timezone: { type: string, maxLength: 64 }
+        preferred_locale: { type: string, maxLength: 32 }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     AdminUserResponse:
       type: object
       additionalProperties: false
@@ -125,9 +239,11 @@ components:
     AdminUserDetailResponse:
       type: object
       additionalProperties: false
-      required: [user, memberships]
+      required: [user, profile, email_verified, memberships]
       properties:
         user: { $ref: '#/components/schemas/AdminUserResponse' }
+        profile: { $ref: '#/components/schemas/AdminUserProfileResponse' }
+        email_verified: { type: boolean }
         memberships:
           type: array
           items: { $ref: '#/components/schemas/AdminUserMembershipSummary' }

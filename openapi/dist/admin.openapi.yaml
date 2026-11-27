@@ -3039,6 +3039,38 @@ paths:
       tags:
         - Identity
       x-required-permission: identity.users.read.system
+    post:
+      operationId: createAdminUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserCreateRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetailResponse'
+          description: The user was created and an activation link was sent.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Create an account and send a set-password invitation without exposing a password.
+      tags:
+        - Identity
+      x-required-permission: identity.users.create.system
   /users/{user_id}:
     get:
       operationId: getAdminUser
@@ -3068,6 +3100,83 @@ paths:
       tags:
         - Identity
       x-required-permission: identity.users.read.system
+    patch:
+      operationId: updateAdminUser
+      parameters:
+        - in: path
+          name: user_id
+          required: true
+          schema:
+            minLength: 1
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserUpdateRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetailResponse'
+          description: The profile and status were updated.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Update a user's profile and status with optimistic concurrency.
+      tags:
+        - Identity
+      x-required-permission: identity.users.update.system
+  /users/{user_id}/password/reset:
+    post:
+      operationId: requestAdminUserPasswordReset
+      parameters:
+        - in: path
+          name: user_id
+          required: true
+          schema:
+            minLength: 1
+            type: string
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryAcceptedResponse'
+          description: The reset link was issued and existing sessions were invalidated.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Send a password-reset link and immediately invalidate the user's sessions.
+      tags:
+        - Identity
+      x-required-permission: identity.users.password_reset.system
   /users/{user_id}/status:
     patch:
       operationId: updateAdminUserStatus
@@ -3105,7 +3214,7 @@ paths:
       summary: Change user status with optimistic concurrency.
       tags:
         - Identity
-      x-required-permission: identity.users.manage.system
+      x-required-permission: identity.users.update.system
 components:
   parameters:
     ContentAfterID:
@@ -3234,17 +3343,45 @@ components:
         - user_id
         - expected_version
       type: object
+    AdminUserCreateRequest:
+      additionalProperties: false
+      properties:
+        display_name:
+          maxLength: 128
+          type: string
+        email:
+          format: email
+          maxLength: 320
+          type: string
+        preferred_locale:
+          maxLength: 32
+          type: string
+        timezone:
+          maxLength: 64
+          type: string
+      required:
+        - email
+        - display_name
+        - timezone
+        - preferred_locale
+      type: object
     AdminUserDetailResponse:
       additionalProperties: false
       properties:
+        email_verified:
+          type: boolean
         memberships:
           items:
             $ref: '#/components/schemas/AdminUserMembershipSummary'
           type: array
+        profile:
+          $ref: '#/components/schemas/AdminUserProfileResponse'
         user:
           $ref: '#/components/schemas/AdminUserResponse'
       required:
         - user
+        - profile
+        - email_verified
         - memberships
       type: object
     AdminUserListItem:
@@ -3309,6 +3446,35 @@ components:
         - created_at
         - updated_at
       type: object
+    AdminUserProfileResponse:
+      additionalProperties: false
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        display_name:
+          maxLength: 128
+          type: string
+        preferred_locale:
+          maxLength: 32
+          type: string
+        timezone:
+          maxLength: 64
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+        version:
+          minimum: 1
+          type: integer
+      required:
+        - display_name
+        - timezone
+        - preferred_locale
+        - version
+        - created_at
+        - updated_at
+      type: object
     AdminUserResponse:
       additionalProperties: false
       properties:
@@ -3354,6 +3520,37 @@ components:
       required:
         - status
         - expected_version
+      type: object
+    AdminUserUpdateRequest:
+      additionalProperties: false
+      properties:
+        display_name:
+          maxLength: 128
+          type: string
+        expected_profile_version:
+          minimum: 1
+          type: integer
+        expected_version:
+          minimum: 1
+          type: integer
+        preferred_locale:
+          maxLength: 32
+          type: string
+        status:
+          enum:
+            - active
+            - disabled
+          type: string
+        timezone:
+          maxLength: 64
+          type: string
+      required:
+        - status
+        - expected_version
+        - expected_profile_version
+        - display_name
+        - timezone
+        - preferred_locale
       type: object
     Asset:
       additionalProperties: false

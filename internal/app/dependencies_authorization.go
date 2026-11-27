@@ -32,38 +32,40 @@ var errAuthorizationComposition = errors.New(
 )
 
 type authorizationRuntime struct {
-	transactions             *database.TransactionManager
-	auditor                  authorizationAuditAppender
-	accounts                 *accountsapp.ResolveAccount
-	evaluator                *authorizationapp.EvaluatePermission
-	currentAccount           *accountshttp.CurrentAccountHandler
-	effectivePermissions     *authorizationhttp.PermissionHandler
-	modules                  *operationshttp.ModuleHandler
-	currentAccountGuard      gin.HandlerFunc
-	effectiveGuard           gin.HandlerFunc
-	modulesGuard             gin.HandlerFunc
-	grantGuard               gin.HandlerFunc
-	grantRolePermission      *authorizationhttp.GrantRolePermissionHandler
-	assignmentGuard          gin.HandlerFunc
-	revokeGuard              gin.HandlerFunc
-	roleAssignment           *authorizationhttp.RoleAssignmentHandler
-	rolesReadGuard           gin.HandlerFunc
-	rolesManageGuard         gin.HandlerFunc
-	rolePermissionsReadGuard gin.HandlerFunc
-	roleAssignmentsReadGuard gin.HandlerFunc
-	roleHandler              *authorizationhttp.RoleHandler
-	adminUsers               *identityhttp.AdminUserHandler
-	adminUserReadGuard       gin.HandlerFunc
-	adminUserManageGuard     gin.HandlerFunc
-	memberships              *accountshttp.MembershipHandler
-	membershipReadGuard      gin.HandlerFunc
-	membershipManageGuard    gin.HandlerFunc
-	auditEvents              *audithttp.EventHandler
-	auditEventsReadGuard     gin.HandlerFunc
-	profileReadGuard         gin.HandlerFunc
-	profileManageGuard       gin.HandlerFunc
-	passwordManageGuard      gin.HandlerFunc
-	systemAuthorizer         systemPermissionAuthorizer
+	transactions                *database.TransactionManager
+	auditor                     authorizationAuditAppender
+	accounts                    *accountsapp.ResolveAccount
+	evaluator                   *authorizationapp.EvaluatePermission
+	currentAccount              *accountshttp.CurrentAccountHandler
+	effectivePermissions        *authorizationhttp.PermissionHandler
+	modules                     *operationshttp.ModuleHandler
+	currentAccountGuard         gin.HandlerFunc
+	effectiveGuard              gin.HandlerFunc
+	modulesGuard                gin.HandlerFunc
+	grantGuard                  gin.HandlerFunc
+	grantRolePermission         *authorizationhttp.GrantRolePermissionHandler
+	assignmentGuard             gin.HandlerFunc
+	revokeGuard                 gin.HandlerFunc
+	roleAssignment              *authorizationhttp.RoleAssignmentHandler
+	rolesReadGuard              gin.HandlerFunc
+	rolesManageGuard            gin.HandlerFunc
+	rolePermissionsReadGuard    gin.HandlerFunc
+	roleAssignmentsReadGuard    gin.HandlerFunc
+	roleHandler                 *authorizationhttp.RoleHandler
+	adminUsers                  *identityhttp.AdminUserHandler
+	adminUserReadGuard          gin.HandlerFunc
+	adminUserCreateGuard        gin.HandlerFunc
+	adminUserUpdateGuard        gin.HandlerFunc
+	adminUserPasswordResetGuard gin.HandlerFunc
+	memberships                 *accountshttp.MembershipHandler
+	membershipReadGuard         gin.HandlerFunc
+	membershipManageGuard       gin.HandlerFunc
+	auditEvents                 *audithttp.EventHandler
+	auditEventsReadGuard        gin.HandlerFunc
+	profileReadGuard            gin.HandlerFunc
+	profileManageGuard          gin.HandlerFunc
+	passwordManageGuard         gin.HandlerFunc
+	systemAuthorizer            systemPermissionAuthorizer
 }
 
 func buildAuthorizationRuntime(
@@ -343,10 +345,28 @@ func buildAuthorizationRuntime(
 	if err != nil {
 		return authorizationRuntime{}, err
 	}
-	adminUserManageGuard, err := newPermissionGuard(
+	adminUserCreateGuard, err := newPermissionGuard(
 		resolveAccount,
 		evaluator,
-		identitymodule.PermissionUsersManageSystem,
+		identitymodule.PermissionUsersCreateSystem,
+		nil,
+	)
+	if err != nil {
+		return authorizationRuntime{}, err
+	}
+	adminUserUpdateGuard, err := newPermissionGuard(
+		resolveAccount,
+		evaluator,
+		identitymodule.PermissionUsersUpdateSystem,
+		nil,
+	)
+	if err != nil {
+		return authorizationRuntime{}, err
+	}
+	adminUserPasswordResetGuard, err := newPermissionGuard(
+		resolveAccount,
+		evaluator,
+		identitymodule.PermissionUsersPasswordResetSystem,
 		nil,
 	)
 	if err != nil {
@@ -409,20 +429,22 @@ func buildAuthorizationRuntime(
 		assignmentGuard: assignmentGuard, revokeGuard: revokeGuard,
 		roleAssignment: assignmentHandler,
 		rolesReadGuard: rolesReadGuard, rolesManageGuard: rolesManageGuard,
-		rolePermissionsReadGuard: rolePermissionsReadGuard,
-		roleAssignmentsReadGuard: roleAssignmentsReadGuard,
-		roleHandler:              roleHandler,
-		adminUsers:               adminUsers,
-		adminUserReadGuard:       adminUserReadGuard,
-		adminUserManageGuard:     adminUserManageGuard,
-		memberships:              memberships,
-		membershipReadGuard:      membershipReadGuard,
-		membershipManageGuard:    membershipManageGuard,
-		auditEvents:              auditEvents,
-		auditEventsReadGuard:     auditEventsReadGuard,
-		profileReadGuard:         profileReadGuard,
-		profileManageGuard:       profileManageGuard,
-		passwordManageGuard:      passwordManageGuard,
-		systemAuthorizer:         systemAuthorizer,
+		rolePermissionsReadGuard:    rolePermissionsReadGuard,
+		roleAssignmentsReadGuard:    roleAssignmentsReadGuard,
+		roleHandler:                 roleHandler,
+		adminUsers:                  adminUsers,
+		adminUserReadGuard:          adminUserReadGuard,
+		adminUserCreateGuard:        adminUserCreateGuard,
+		adminUserUpdateGuard:        adminUserUpdateGuard,
+		adminUserPasswordResetGuard: adminUserPasswordResetGuard,
+		memberships:                 memberships,
+		membershipReadGuard:         membershipReadGuard,
+		membershipManageGuard:       membershipManageGuard,
+		auditEvents:                 auditEvents,
+		auditEventsReadGuard:        auditEventsReadGuard,
+		profileReadGuard:            profileReadGuard,
+		profileManageGuard:          profileManageGuard,
+		passwordManageGuard:         passwordManageGuard,
+		systemAuthorizer:            systemAuthorizer,
 	}, nil
 }

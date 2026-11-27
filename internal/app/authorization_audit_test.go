@@ -7,6 +7,8 @@ import (
 	auditapp "github.com/korwlik23/go-api-starter/internal/modules/audit/application"
 	auditdomain "github.com/korwlik23/go-api-starter/internal/modules/audit/domain"
 	authorizationapp "github.com/korwlik23/go-api-starter/internal/modules/authorization/application"
+	identityapp "github.com/korwlik23/go-api-starter/internal/modules/identity/application"
+	identitydomain "github.com/korwlik23/go-api-starter/internal/modules/identity/domain"
 	localizationapp "github.com/korwlik23/go-api-starter/internal/modules/localization/application"
 	catalogapp "github.com/korwlik23/go-api-starter/internal/modules/localization/application/catalog"
 	"github.com/stretchr/testify/require"
@@ -95,6 +97,28 @@ func TestAuthorizationAuditAdapterMapsCatalogMetadataOnly(t *testing.T) {
 	require.Equal(t, 12, appender.command.Data["entry_count"])
 	_, hasBody := appender.command.Data["entries"]
 	require.False(t, hasBody)
+}
+
+func TestAuthorizationAuditAdapterMapsAdminUserLifecycleMetadataOnly(t *testing.T) {
+	appender := &authorizationAuditAppenderFake{}
+	adapter := authorizationAuditAdapter{appender: appender}
+
+	err := adapter.RecordAdminUserLifecycle(context.Background(), identityapp.AdminUserLifecycleAuditEvent{
+		ActorUserID: "actor-1", RequestID: "request-4", UserID: "user-1",
+		Action: "identity.user.created", Status: identitydomain.UserStatusActive, ProfileVersion: 1,
+	})
+
+	require.NoError(t, err)
+	require.Equal(t, auditdomain.ScopeSystem, appender.command.Scope)
+	require.Equal(t, "actor-1", appender.command.Actor.ID)
+	require.Equal(t, "identity.user.created", appender.command.Action)
+	require.Equal(t, "user-1", appender.command.Data["user_id"])
+	require.Equal(t, "active", appender.command.Data["status"])
+	require.Equal(t, int64(1), appender.command.Data["profile_version"])
+	_, hasEmail := appender.command.Data["email"]
+	_, hasToken := appender.command.Data["token"]
+	require.False(t, hasEmail)
+	require.False(t, hasToken)
 }
 
 type authorizationAuditAppenderFake struct {

@@ -72,21 +72,13 @@ func (handler *AdminUserHandler) Get(ctx *gin.Context) {
 		writeAdminUserError(ctx, err, "The user could not be loaded.")
 		return
 	}
-	user, mapErr := adminUserResponse(detail.User)
+	response, mapErr := adminUserDetailResponse(detail)
 	if mapErr != nil {
 		writeAdminUserProblem(ctx, http.StatusInternalServerError, "internal_error", "The user could not be loaded.", mapErr)
 		return
 	}
-	memberships := make([]adminapi.AdminUserMembershipSummary, 0, len(detail.Memberships))
-	for _, membership := range detail.Memberships {
-		if membership.ID == "" || membership.AccountID == "" || membership.AccountSlug == "" {
-			writeAdminUserProblem(ctx, http.StatusInternalServerError, "internal_error", "The user could not be loaded.", errors.New("invalid membership projection"))
-			return
-		}
-		memberships = append(memberships, adminapi.AdminUserMembershipSummary{Id: membership.ID, AccountId: membership.AccountID, AccountSlug: membership.AccountSlug, Status: adminapi.AdminUserMembershipSummaryStatus(membership.Status), AuthorizationVersion: int(membership.AuthorizationVersion), CreatedAt: membership.CreatedAt, UpdatedAt: membership.UpdatedAt})
-	}
 	ctx.Header("Cache-Control", "no-store")
-	ctx.JSON(http.StatusOK, adminapi.AdminUserDetailResponse{User: user, Memberships: memberships})
+	ctx.JSON(http.StatusOK, response)
 }
 
 func (handler *AdminUserHandler) UpdateStatus(ctx *gin.Context) {
@@ -182,6 +174,42 @@ func adminUserResponse(user identitydomain.User) (adminapi.AdminUserResponse, er
 	}
 	return adminapi.AdminUserResponse{Id: user.ID, Email: openapi_types.Email(user.Email), Status: adminapi.AdminUserResponseStatus(user.Status), AuthorizationVersion: int(user.AuthorizationVersion), CreatedAt: user.CreatedAt, UpdatedAt: user.UpdatedAt}, nil
 }
+
+func adminUserDetailResponse(detail ports.AdminUserDetail) (adminapi.AdminUserDetailResponse, error) {
+	user, err := adminUserResponse(detail.User)
+	if err != nil {
+		return adminapi.AdminUserDetailResponse{}, err
+	}
+	profile := detail.Profile
+	if profile.UserID != detail.User.ID || profile.Version < 1 || profile.CreatedAt.IsZero() ||
+		profile.UpdatedAt.IsZero() || profile.UpdatedAt.Before(profile.CreatedAt) {
+		return adminapi.AdminUserDetailResponse{}, errors.New("invalid user profile projection")
+	}
+	memberships := make([]adminapi.AdminUserMembershipSummary, 0, len(detail.Memberships))
+	for _, membership := range detail.Memberships {
+		if membership.ID == "" || membership.AccountID == "" || membership.AccountSlug == "" ||
+			!validAdminUserStatus(identitydomain.UserStatus(membership.Status)) || membership.AuthorizationVersion < 1 ||
+			membership.CreatedAt.IsZero() || membership.UpdatedAt.Before(membership.CreatedAt) {
+			return adminapi.AdminUserDetailResponse{}, errors.New("invalid membership projection")
+		}
+		memberships = append(memberships, adminapi.AdminUserMembershipSummary{
+			Id: membership.ID, AccountId: membership.AccountID, AccountSlug: membership.AccountSlug,
+			Status:               adminapi.AdminUserMembershipSummaryStatus(membership.Status),
+			AuthorizationVersion: int(membership.AuthorizationVersion),
+			CreatedAt:            membership.CreatedAt, UpdatedAt: membership.UpdatedAt,
+		})
+	}
+	return adminapi.AdminUserDetailResponse{
+		User: user,
+		Profile: adminapi.AdminUserProfileResponse{
+			DisplayName: profile.DisplayName, Timezone: profile.Timezone,
+			PreferredLocale: profile.PreferredLocale, Version: int(profile.Version),
+			CreatedAt: profile.CreatedAt, UpdatedAt: profile.UpdatedAt,
+		},
+		EmailVerified: detail.EmailVerified, Memberships: memberships,
+	}, nil
+}
+
 func adminUserListItem(item ports.AdminUserSummary) (adminapi.AdminUserListItem, error) {
 	user, err := adminUserResponse(item.User)
 	if err != nil {

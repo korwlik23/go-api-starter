@@ -76,7 +76,12 @@ func RegisterAdministrationRoutes(
 	protected.Use(identity.authenticate, identity.csrf)
 	protected.GET("/users", runtime.adminUserReadGuard, runtime.adminUsers.List)
 	protected.GET("/users/:user_id", runtime.adminUserReadGuard, runtime.adminUsers.Get)
-	protected.PATCH("/users/:user_id/status", runtime.adminUserManageGuard, runtime.adminUsers.UpdateStatus)
+	protected.PATCH("/users/:user_id/status", runtime.adminUserUpdateGuard, runtime.adminUsers.UpdateStatus)
+	if identity.adminUserLifecycle != nil {
+		protected.POST("/users", runtime.adminUserCreateGuard, identity.adminUserLifecycle.Create)
+		protected.PATCH("/users/:user_id", runtime.adminUserUpdateGuard, identity.adminUserLifecycle.Update)
+		protected.POST("/users/:user_id/password/reset", runtime.adminUserPasswordResetGuard, identity.adminUserLifecycle.RequestPasswordReset)
+	}
 	protected.GET("/accounts/:account_id/memberships", runtime.membershipReadGuard, runtime.memberships.List)
 	protected.PATCH("/accounts/:account_id/memberships/:membership_id/status", runtime.membershipManageGuard, runtime.memberships.UpdateStatus)
 	protected.GET("/audit/events", runtime.auditEventsReadGuard, runtime.auditEvents.List)
