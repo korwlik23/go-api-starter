@@ -10,6 +10,9 @@ import (
 	catalogapp "github.com/korwlik23/go-api-starter/internal/modules/localization/application/catalog"
 	localizationdomain "github.com/korwlik23/go-api-starter/internal/modules/localization/domain"
 	localizationhttp "github.com/korwlik23/go-api-starter/internal/modules/localization/transport/http"
+	settingsapp "github.com/korwlik23/go-api-starter/internal/modules/settings/application"
+	settingsdomain "github.com/korwlik23/go-api-starter/internal/modules/settings/domain"
+	settingshttp "github.com/korwlik23/go-api-starter/internal/modules/settings/transport/http"
 	"github.com/stretchr/testify/require"
 )
 
@@ -40,6 +43,26 @@ func TestW2CPublicLocalizationRoutes(t *testing.T) {
 		router.ServeHTTP(response, request)
 		require.Equal(t, http.StatusOK, response.Code, target)
 	}
+}
+
+func TestW2CPublicSiteSettingsRouteExposesOnlyTheme(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	handler, err := settingshttp.NewPublicSiteSettingsHandler(publicSiteSettingsRouteStub{})
+	require.NoError(t, err)
+	router := gin.New()
+	RegisterPublicSystemRoutes(router.Group("/api/v1"), &localizationhttp.LocaleHandler{}, &localizationhttp.CatalogHandler{}, handler)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/public/site-settings", nil))
+
+	require.Equal(t, http.StatusOK, response.Code)
+	require.JSONEq(t, `{"theme":"aurora"}`, response.Body.String())
+	require.Equal(t, "public, max-age=300, stale-while-revalidate=60", response.Header().Get("Cache-Control"))
+}
+
+type publicSiteSettingsRouteStub struct{}
+
+func (publicSiteSettingsRouteStub) Execute(context.Context) (settingsapp.SiteSettings, error) {
+	return settingsapp.SiteSettings{Theme: settingsdomain.SiteThemeAurora}, nil
 }
 
 func TestW2CProtectedLocalizationRoutes(t *testing.T) {

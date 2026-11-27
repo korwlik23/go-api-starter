@@ -14,6 +14,31 @@ var (
 
 var settingKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$`)
 
+const (
+	SiteThemeSettingKey = "site.theme"
+	DefaultSiteTheme    = SiteThemeAurora
+)
+
+type SiteTheme string
+
+const (
+	SiteThemeAurora    SiteTheme = "aurora"
+	SiteThemeEditorial SiteTheme = "editorial"
+	SiteThemeSwiss     SiteTheme = "swiss"
+	SiteThemeBrutal    SiteTheme = "brutal"
+	SiteThemeCorporate SiteTheme = "corporate"
+	SiteThemeMidnight  SiteTheme = "midnight"
+)
+
+func (theme SiteTheme) Valid() bool {
+	switch theme {
+	case SiteThemeAurora, SiteThemeEditorial, SiteThemeSwiss, SiteThemeBrutal, SiteThemeCorporate, SiteThemeMidnight:
+		return true
+	default:
+		return false
+	}
+}
+
 type Setting struct {
 	Key     string
 	Value   string
@@ -39,10 +64,20 @@ func (setting Setting) Update(key, value string, expectedVersion int64) (Setting
 	if err := ValidateKey(key); err != nil {
 		return Setting{}, err
 	}
-	if len(value) > 16_384 {
+	if len(value) > 16_384 || ValidateValue(key, value) != nil {
 		return Setting{}, ErrInvalidSetting
 	}
 	return Setting{Key: key, Value: value, Version: setting.Version + 1}, nil
+}
+
+func ValidateValue(key, value string) error {
+	if err := ValidateKey(key); err != nil {
+		return err
+	}
+	if len(value) > 16_384 || (key == SiteThemeSettingKey && !SiteTheme(value).Valid()) {
+		return ErrInvalidSetting
+	}
+	return nil
 }
 
 func isSecretKey(key string) bool {

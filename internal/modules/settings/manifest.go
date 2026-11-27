@@ -12,6 +12,7 @@ func Manifest() modular.Manifest {
 		Routes: []modular.Route{
 			{Method: "GET", Path: "/api/v1/settings", Permission: PermissionReadSystem},
 			{Method: "PUT", Path: "/api/v1/settings/:key", Permission: PermissionManageSystem},
+			{Method: "GET", Path: "/api/v1/public/site-settings"},
 		},
 		Migrations: modular.SQLMigrations(),
 		Health:     []modular.HealthContributor{{ID: "settings.global", Critical: false}},

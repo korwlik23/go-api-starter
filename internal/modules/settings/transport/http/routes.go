@@ -9,3 +9,10 @@ func RegisterRoutes(router *gin.RouterGroup, handler *Handler) {
 	router.GET("/settings", handler.List)
 	router.PUT("/settings/:key", handler.Update)
 }
+
+func RegisterPublicRoutes(router *gin.RouterGroup, handler *PublicSiteSettingsHandler) {
+	if router == nil || handler == nil {
+		return
+	}
+	router.GET("/public/site-settings", handler.Get)
+}

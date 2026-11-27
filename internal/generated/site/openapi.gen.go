@@ -148,6 +148,36 @@ func (e PublicMenuItemTargetKind) Valid() bool {
 	}
 }
 
+// Defines values for PublicSiteSettingsTheme.
+const (
+	Aurora    PublicSiteSettingsTheme = "aurora"
+	Brutal    PublicSiteSettingsTheme = "brutal"
+	Corporate PublicSiteSettingsTheme = "corporate"
+	Editorial PublicSiteSettingsTheme = "editorial"
+	Midnight  PublicSiteSettingsTheme = "midnight"
+	Swiss     PublicSiteSettingsTheme = "swiss"
+)
+
+// Valid indicates whether the value is a known member of the PublicSiteSettingsTheme enum.
+func (e PublicSiteSettingsTheme) Valid() bool {
+	switch e {
+	case Aurora:
+		return true
+	case Brutal:
+		return true
+	case Corporate:
+		return true
+	case Editorial:
+		return true
+	case Midnight:
+		return true
+	case Swiss:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReadinessResponseStatus.
 const (
 	Ready ReadinessResponseStatus = "ready"
@@ -382,6 +412,14 @@ type PublicSEO struct {
 	Title          string                  `json:"title"`
 }
 
+// PublicSiteSettings defines model for PublicSiteSettings.
+type PublicSiteSettings struct {
+	Theme PublicSiteSettingsTheme `json:"theme"`
+}
+
+// PublicSiteSettingsTheme defines model for PublicSiteSettings.Theme.
+type PublicSiteSettingsTheme string
+
 // ReadinessResponse defines model for ReadinessResponse.
 type ReadinessResponse struct {
 	Status ReadinessResponseStatus `json:"status"`
@@ -501,6 +539,9 @@ type ServerInterface interface {
 	// ExchangePublicPreview Consume one preview token and return its immutable snapshot.
 	// (POST /public/previews/exchange)
 	ExchangePublicPreview(c *gin.Context)
+	// GetPublicSiteSettings Read allow-listed public site configuration.
+	// (GET /public/site-settings)
+	GetPublicSiteSettings(c *gin.Context)
 	// GetReadiness Report bounded readiness without exposing dependency detail.
 	// (GET /readyz)
 	GetReadiness(c *gin.Context)
@@ -766,6 +807,19 @@ func (siw *ServerInterfaceWrapper) ExchangePublicPreview(c *gin.Context) {
 	siw.Handler.ExchangePublicPreview(c)
 }
 
+// GetPublicSiteSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicSiteSettings(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetPublicSiteSettings(c)
+}
+
 // GetReadiness operation middleware
 func (siw *ServerInterfaceWrapper) GetReadiness(c *gin.Context) {
 
@@ -817,6 +871,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/public/posts/:locale", wrapper.ListPublicPosts)
 	router.GET(options.BaseURL+"/public/posts/:locale/:slug", wrapper.GetPublicPost)
 	router.POST(options.BaseURL+"/public/previews/exchange", wrapper.ExchangePublicPreview)
+	router.GET(options.BaseURL+"/public/site-settings", wrapper.GetPublicSiteSettings)
 	router.GET(options.BaseURL+"/readyz", wrapper.GetReadiness)
 }
 
@@ -1700,6 +1755,87 @@ func (response ExchangePublicPreview500JSONResponse) VisitExchangePublicPreviewR
 	return err
 }
 
+type GetPublicSiteSettingsRequestObject struct {
+}
+
+type GetPublicSiteSettingsResponseObject interface {
+	VisitGetPublicSiteSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetPublicSiteSettings200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type GetPublicSiteSettings200JSONResponse struct {
+	Body    PublicSiteSettings
+	Headers GetPublicSiteSettings200ResponseHeaders
+}
+
+func (response GetPublicSiteSettings200JSONResponse) VisitGetPublicSiteSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicSiteSettings304ResponseHeaders struct {
+	ETag *string
+}
+
+type GetPublicSiteSettings304Response struct {
+	Headers GetPublicSiteSettings304ResponseHeaders
+}
+
+func (response GetPublicSiteSettings304Response) VisitGetPublicSiteSettingsResponse(w http.ResponseWriter) error {
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetPublicSiteSettings429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response GetPublicSiteSettings429JSONResponse) VisitGetPublicSiteSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicSiteSettings500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response GetPublicSiteSettings500JSONResponse) VisitGetPublicSiteSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetReadinessRequestObject struct {
 }
 
@@ -1790,6 +1926,9 @@ type StrictServerInterface interface {
 	// ExchangePublicPreview Consume one preview token and return its immutable snapshot.
 	// (POST /public/previews/exchange)
 	ExchangePublicPreview(ctx context.Context, request ExchangePublicPreviewRequestObject) (ExchangePublicPreviewResponseObject, error)
+	// GetPublicSiteSettings Read allow-listed public site configuration.
+	// (GET /public/site-settings)
+	GetPublicSiteSettings(ctx context.Context, request GetPublicSiteSettingsRequestObject) (GetPublicSiteSettingsResponseObject, error)
 	// GetReadiness Report bounded readiness without exposing dependency detail.
 	// (GET /readyz)
 	GetReadiness(ctx context.Context, request GetReadinessRequestObject) (GetReadinessResponseObject, error)
@@ -2151,6 +2290,30 @@ func (sh *strictHandler) ExchangePublicPreview(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ExchangePublicPreviewResponseObject); ok {
 		if err := validResponse.VisitExchangePublicPreviewResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPublicSiteSettings operation middleware
+func (sh *strictHandler) GetPublicSiteSettings(ctx *gin.Context) {
+	var request GetPublicSiteSettingsRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPublicSiteSettings(ctx, request.(GetPublicSiteSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublicSiteSettings")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetPublicSiteSettingsResponseObject); ok {
+		if err := validResponse.VisitGetPublicSiteSettingsResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

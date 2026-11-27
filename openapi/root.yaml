@@ -98,6 +98,8 @@ paths:
     $ref: ./modules/settings/settings.yaml#/paths/~1settings
   /settings/{key}:
     $ref: ./modules/settings/settings.yaml#/paths/~1settings~1{key}
+  /public/site-settings:
+    $ref: ./modules/settings/settings.yaml#/paths/~1public~1site-settings
   /notifications:
     $ref: ./modules/notifications/notifications.yaml#/paths/~1notifications
   /notifications/{notification_id}/read:

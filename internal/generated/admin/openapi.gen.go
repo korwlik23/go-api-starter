@@ -4003,12 +4003,16 @@ type ClientInterface interface {
 
 	// UpdateGlobalSettingWithBody Create or update a non-secret global setting.
 	//
+	// The site.theme key accepts only aurora, editorial, swiss, brutal, corporate, or midnight.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /settings/{key} (the `UpdateGlobalSetting` operationId).
 	UpdateGlobalSettingWithBody(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateGlobalSetting Create or update a non-secret global setting.
+	//
+	// The site.theme key accepts only aurora, editorial, swiss, brutal, corporate, or midnight.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6237,6 +6241,8 @@ func (c *Client) ListGlobalSettings(ctx context.Context, reqEditors ...RequestEd
 
 // UpdateGlobalSettingWithBody Create or update a non-secret global setting.
 //
+// The site.theme key accepts only aurora, editorial, swiss, brutal, corporate, or midnight.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PUT /settings/{key} (the `UpdateGlobalSetting` operationId).
@@ -6253,6 +6259,8 @@ func (c *Client) UpdateGlobalSettingWithBody(ctx context.Context, key string, co
 }
 
 // UpdateGlobalSetting Create or update a non-secret global setting.
+//
+// The site.theme key accepts only aurora, editorial, swiss, brutal, corporate, or midnight.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -11809,12 +11817,16 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateGlobalSettingWithBodyWithResponse Create or update a non-secret global setting.
 	//
+	// The site.theme key accepts only aurora, editorial, swiss, brutal, corporate, or midnight.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /settings/{key} (the `UpdateGlobalSetting` operationId).
 	UpdateGlobalSettingWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateGlobalSettingResponse, error)
 
 	// UpdateGlobalSettingWithResponse Create or update a non-secret global setting.
+	//
+	// The site.theme key accepts only aurora, editorial, swiss, brutal, corporate, or midnight.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -19894,6 +19906,8 @@ func (c *ClientWithResponses) ListGlobalSettingsWithResponse(ctx context.Context
 
 // UpdateGlobalSettingWithBodyWithResponse Create or update a non-secret global setting.
 //
+// The site.theme key accepts only aurora, editorial, swiss, brutal, corporate, or midnight.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /settings/{key} (the `UpdateGlobalSetting` operationId).
@@ -19906,6 +19920,8 @@ func (c *ClientWithResponses) UpdateGlobalSettingWithBodyWithResponse(ctx contex
 }
 
 // UpdateGlobalSettingWithResponse Create or update a non-secret global setting.
+//
+// The site.theme key accepts only aurora, editorial, swiss, brutal, corporate, or midnight.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

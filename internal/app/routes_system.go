@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/gin-gonic/gin"
 	localizationhttp "github.com/korwlik23/go-api-starter/internal/modules/localization/transport/http"
+	settingshttp "github.com/korwlik23/go-api-starter/internal/modules/settings/transport/http"
 )
 
 // RegisterPublicSystemRoutes exposes only localization reads that are present
@@ -12,9 +13,13 @@ func RegisterPublicSystemRoutes(
 	router *gin.RouterGroup,
 	locales *localizationhttp.LocaleHandler,
 	catalog *localizationhttp.CatalogHandler,
+	publicSettings ...*settingshttp.PublicSiteSettingsHandler,
 ) {
 	router.GET("/locales", locales.List)
 	router.GET("/localization/catalog", catalog.Get)
+	if len(publicSettings) > 0 {
+		settingshttp.RegisterPublicRoutes(router, publicSettings[0])
+	}
 }
 
 func RegisterProtectedSystemRoutes(

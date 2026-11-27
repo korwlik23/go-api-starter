@@ -131,7 +131,7 @@ func quotedSettingKey(db *gormdb.DB) string {
 }
 
 func fromRecord(record settingRecord) (domain.Setting, error) {
-	if err := domain.ValidateKey(record.Key); err != nil || record.Version < 1 {
+	if err := domain.ValidateValue(record.Key, record.Value); err != nil || record.Version < 1 {
 		return domain.Setting{}, domain.ErrInvalidSetting
 	}
 	return domain.Setting{Key: record.Key, Value: record.Value, Version: record.Version}, nil

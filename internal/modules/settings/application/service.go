@@ -79,7 +79,7 @@ func (service *Service) Update(ctx context.Context, actorUserID, key, value, req
 	if err := domain.ValidateKey(key); err != nil {
 		return domain.Setting{}, err
 	}
-	if len(value) > 16384 {
+	if domain.ValidateValue(key, value) != nil {
 		return domain.Setting{}, domain.ErrInvalidSetting
 	}
 	current, err := service.repository.Find(ctx, key)

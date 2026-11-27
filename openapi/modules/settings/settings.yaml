@@ -17,6 +17,7 @@ paths:
     put:
       tags: [Settings]
       summary: Create or update a non-secret global setting.
+      description: The site.theme key accepts only aurora, editorial, swiss, brutal, corporate, or midnight.
       operationId: updateGlobalSetting
       x-surfaces: [admin]
       x-required-permission: settings.global.manage.system
@@ -37,6 +38,25 @@ paths:
         '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
         '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
         '409': {$ref: ../../common/errors.yaml#/components/responses/Conflict}
+  /public/site-settings:
+    get:
+      tags: [Settings]
+      summary: Read allow-listed public site configuration.
+      operationId: getPublicSiteSettings
+      x-surfaces: [public, site-server]
+      security: []
+      responses:
+        '200':
+          description: Public settings containing only the validated site theme.
+          headers:
+            Cache-Control: {schema: {type: string}}
+            ETag: {schema: {type: string}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/PublicSiteSettings'}}}
+        '304':
+          description: The public site settings have not changed.
+          headers: {ETag: {schema: {type: string}}}
+        '429': {$ref: ../../common/errors.yaml#/components/responses/TooManyRequests}
+        '500': {$ref: ../../common/errors.yaml#/components/responses/InternalServerError}
 components:
   schemas:
     SettingListResponse:
@@ -58,3 +78,9 @@ components:
       properties:
         value: {type: string, maxLength: 16384}
         expected_version: {type: integer, minimum: 0}
+    PublicSiteSettings:
+      type: object
+      additionalProperties: false
+      required: [theme]
+      properties:
+        theme: {type: string, enum: [aurora, editorial, swiss, brutal, corporate, midnight]}

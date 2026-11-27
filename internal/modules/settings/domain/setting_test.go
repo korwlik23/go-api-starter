@@ -29,3 +29,12 @@ func TestValidateSettingKeyAcceptsOnlyAllowlistedNonSecretShape(t *testing.T) {
 	require.Error(t, ValidateKey("APP.NAME"))
 	require.ErrorIs(t, ValidateKey("smtp.password"), ErrSecretSetting)
 }
+
+func TestSiteThemeIsAnAllowListedSettingValue(t *testing.T) {
+	for _, theme := range []string{"aurora", "editorial", "swiss", "brutal", "corporate", "midnight"} {
+		require.NoError(t, ValidateValue("site.theme", theme), theme)
+	}
+	require.ErrorIs(t, ValidateValue("site.theme", "custom"), ErrInvalidSetting)
+	require.ErrorIs(t, ValidateValue("site.theme", ""), ErrInvalidSetting)
+	require.NoError(t, ValidateValue("app.name", "Any non-secret value"))
+}

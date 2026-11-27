@@ -286,6 +286,37 @@ paths:
       summary: Consume one preview token and return its immutable snapshot.
       tags:
         - Publishing
+  /public/site-settings:
+    get:
+      operationId: getPublicSiteSettings
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSiteSettings'
+          description: Public settings containing only the validated site theme.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            ETag:
+              schema:
+                type: string
+        '304':
+          description: The public site settings have not changed.
+          headers:
+            ETag:
+              schema:
+                type: string
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      security: []
+      summary: Read allow-listed public site configuration.
+      tags:
+        - Settings
 components:
   responses:
     BadRequest:
@@ -719,6 +750,21 @@ components:
       required:
         - title
         - description
+      type: object
+    PublicSiteSettings:
+      additionalProperties: false
+      properties:
+        theme:
+          enum:
+            - aurora
+            - editorial
+            - swiss
+            - brutal
+            - corporate
+            - midnight
+          type: string
+      required:
+        - theme
       type: object
     TranslationCatalogResponse:
       additionalProperties: false

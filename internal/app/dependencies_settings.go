@@ -9,9 +9,10 @@ import (
 )
 
 type settingsRuntime struct {
-	handler     *settingshttp.Handler
-	readGuard   gin.HandlerFunc
-	manageGuard gin.HandlerFunc
+	handler       *settingshttp.Handler
+	publicHandler *settingshttp.PublicSiteSettingsHandler
+	readGuard     gin.HandlerFunc
+	manageGuard   gin.HandlerFunc
 }
 
 func buildSettingsRuntime(authorization authorizationRuntime) (settingsRuntime, error) {
@@ -27,6 +28,14 @@ func buildSettingsRuntime(authorization authorizationRuntime) (settingsRuntime, 
 	if err != nil {
 		return settingsRuntime{}, err
 	}
+	publicQuery, err := settingsapp.NewPublicSiteSettingsQuery(repository)
+	if err != nil {
+		return settingsRuntime{}, err
+	}
+	publicHandler, err := settingshttp.NewPublicSiteSettingsHandler(publicQuery)
+	if err != nil {
+		return settingsRuntime{}, err
+	}
 	readGuard, err := newPermissionGuard(authorization.accounts, authorization.evaluator, settingsmodule.PermissionReadSystem, nil)
 	if err != nil {
 		return settingsRuntime{}, err
@@ -35,5 +44,5 @@ func buildSettingsRuntime(authorization authorizationRuntime) (settingsRuntime, 
 	if err != nil {
 		return settingsRuntime{}, err
 	}
-	return settingsRuntime{handler: handler, readGuard: readGuard, manageGuard: manageGuard}, nil
+	return settingsRuntime{handler: handler, publicHandler: publicHandler, readGuard: readGuard, manageGuard: manageGuard}, nil
 }

@@ -135,6 +135,36 @@ func (e PublicMenuItemTargetKind) Valid() bool {
 	}
 }
 
+// Defines values for PublicSiteSettingsTheme.
+const (
+	Aurora    PublicSiteSettingsTheme = "aurora"
+	Brutal    PublicSiteSettingsTheme = "brutal"
+	Corporate PublicSiteSettingsTheme = "corporate"
+	Editorial PublicSiteSettingsTheme = "editorial"
+	Midnight  PublicSiteSettingsTheme = "midnight"
+	Swiss     PublicSiteSettingsTheme = "swiss"
+)
+
+// Valid indicates whether the value is a known member of the PublicSiteSettingsTheme enum.
+func (e PublicSiteSettingsTheme) Valid() bool {
+	switch e {
+	case Aurora:
+		return true
+	case Brutal:
+		return true
+	case Corporate:
+		return true
+	case Editorial:
+		return true
+	case Midnight:
+		return true
+	case Swiss:
+		return true
+	default:
+		return false
+	}
+}
+
 // ErrorEnvelope defines model for ErrorEnvelope.
 type ErrorEnvelope struct {
 	Error Problem `json:"error"`
@@ -310,6 +340,14 @@ type PublicSEO struct {
 	Title          string                  `json:"title"`
 }
 
+// PublicSiteSettings defines model for PublicSiteSettings.
+type PublicSiteSettings struct {
+	Theme PublicSiteSettingsTheme `json:"theme"`
+}
+
+// PublicSiteSettingsTheme defines model for PublicSiteSettings.Theme.
+type PublicSiteSettingsTheme string
+
 // TranslationCatalogResponse defines model for TranslationCatalogResponse.
 type TranslationCatalogResponse struct {
 	Category string            `json:"category"`
@@ -461,6 +499,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /public/previews/exchange (the `ExchangePublicPreview` operationId).
 	ExchangePublicPreview(ctx context.Context, body ExchangePublicPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPublicSiteSettings Read allow-listed public site configuration.
+	//
+	// Corresponds with GET /public/site-settings (the `GetPublicSiteSettings` operationId).
+	GetPublicSiteSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // ListLocales List locales visible to public and administrative consumers.
@@ -577,6 +620,21 @@ func (c *Client) ExchangePublicPreviewWithBody(ctx context.Context, contentType 
 // Corresponds with POST /public/previews/exchange (the `ExchangePublicPreview` operationId).
 func (c *Client) ExchangePublicPreview(ctx context.Context, body ExchangePublicPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewExchangePublicPreviewRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPublicSiteSettings Read allow-listed public site configuration.
+//
+// Corresponds with GET /public/site-settings (the `GetPublicSiteSettings` operationId).
+func (c *Client) GetPublicSiteSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPublicSiteSettingsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -896,6 +954,33 @@ func NewExchangePublicPreviewRequestWithBody(server string, contentType string, 
 	return req, nil
 }
 
+// NewGetPublicSiteSettingsRequest constructs an http.Request for the GetPublicSiteSettings method
+func NewGetPublicSiteSettingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/public/site-settings")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -995,6 +1080,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /public/previews/exchange (the `ExchangePublicPreview` operationId).
 	ExchangePublicPreviewWithResponse(ctx context.Context, body ExchangePublicPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*ExchangePublicPreviewResponse, error)
+
+	// GetPublicSiteSettingsWithResponse Read allow-listed public site configuration.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /public/site-settings (the `GetPublicSiteSettings` operationId).
+	GetPublicSiteSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPublicSiteSettingsResponse, error)
 }
 
 type ListLocalesResponse struct {
@@ -1485,6 +1577,76 @@ func (r ExchangePublicPreviewResponse) ContentType() string {
 	return ""
 }
 
+// GetPublicSiteSettingsResponse200Headers the declared response headers of an HTTP 200 response for GetPublicSiteSettings
+type GetPublicSiteSettingsResponse200Headers struct {
+	CacheControl *string
+	ETag         *string
+}
+
+// GetPublicSiteSettingsResponse304Headers the declared response headers of an HTTP 304 response for GetPublicSiteSettings
+type GetPublicSiteSettingsResponse304Headers struct {
+	ETag *string
+}
+
+type GetPublicSiteSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PublicSiteSettings
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetPublicSiteSettingsResponse200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *GetPublicSiteSettingsResponse304Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPublicSiteSettingsResponse) GetJSON200() *PublicSiteSettings {
+	return r.JSON200
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetPublicSiteSettingsResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetPublicSiteSettingsResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPublicSiteSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPublicSiteSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPublicSiteSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPublicSiteSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ListLocalesWithResponse List locales visible to public and administrative consumers.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -1587,6 +1749,19 @@ func (c *ClientWithResponses) ExchangePublicPreviewWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseExchangePublicPreviewResponse(rsp)
+}
+
+// GetPublicSiteSettingsWithResponse Read allow-listed public site configuration.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /public/site-settings (the `GetPublicSiteSettings` operationId).
+func (c *ClientWithResponses) GetPublicSiteSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPublicSiteSettingsResponse, error) {
+	rsp, err := c.GetPublicSiteSettings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPublicSiteSettingsResponse(rsp)
 }
 
 // ParseListLocalesResponse parses an HTTP response from a ListLocalesWithResponse call
@@ -2051,6 +2226,79 @@ func ParseExchangePublicPreviewResponse(rsp *http.Response) (*ExchangePublicPrev
 			headers.XRobotsTag = &value
 		}
 		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetPublicSiteSettingsResponse parses an HTTP response from a GetPublicSiteSettingsWithResponse call
+func ParseGetPublicSiteSettingsResponse(rsp *http.Response) (*GetPublicSiteSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPublicSiteSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PublicSiteSettings
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetPublicSiteSettingsResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers GetPublicSiteSettingsResponse304Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers304 = &headers
 	}
 
 	return response, nil

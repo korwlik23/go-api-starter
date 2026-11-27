@@ -72,3 +72,31 @@ func TestServiceRejectsDeniedActor(t *testing.T) {
 	_, err = service.List(context.Background(), "user-1")
 	require.ErrorIs(t, err, ErrDenied)
 }
+
+func TestServiceRejectsUnsupportedSiteThemeWithoutSavingOrAuditing(t *testing.T) {
+	repository := &repositoryFake{}
+	auditor := &auditFake{}
+	service, err := NewService(permissionAuthorizerFake{allowed: true}, repository, nil, auditor)
+	require.NoError(t, err)
+	_, err = service.Update(context.Background(), "user-1", domain.SiteThemeSettingKey, "custom", "req-1", 0)
+	require.ErrorIs(t, err, domain.ErrInvalidSetting)
+	require.Empty(t, repository.saved)
+	require.Empty(t, auditor.events)
+}
+
+func TestServiceAuditsValidatedSiteThemeChange(t *testing.T) {
+	repository := &repositoryFake{
+		item: domain.Setting{Key: domain.SiteThemeSettingKey, Value: string(domain.SiteThemeAurora), Version: 1},
+		exists: true,
+	}
+	auditor := &auditFake{}
+	service, err := NewService(permissionAuthorizerFake{allowed: true}, repository, nil, auditor)
+	require.NoError(t, err)
+	setting, err := service.Update(context.Background(), "user-1", domain.SiteThemeSettingKey,
+		string(domain.SiteThemeMidnight), "request-theme", 1)
+	require.NoError(t, err)
+	require.Equal(t, string(domain.SiteThemeMidnight), setting.Value)
+	require.Len(t, auditor.events, 1)
+	require.Equal(t, domain.SiteThemeSettingKey, auditor.events[0].Key)
+	require.Equal(t, int64(2), auditor.events[0].Version)
+}

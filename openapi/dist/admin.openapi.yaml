@@ -2964,6 +2964,7 @@ paths:
       x-required-permission: settings.global.read.system
   /settings/{key}:
     put:
+      description: The site.theme key accepts only aurora, editorial, swiss, brutal, corporate, or midnight.
       operationId: updateGlobalSetting
       parameters:
         - in: path

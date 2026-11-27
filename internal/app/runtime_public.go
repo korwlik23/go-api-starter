@@ -190,6 +190,7 @@ func buildPublicRuntime(
 		router.Group("/api/v1"),
 		localization.locales,
 		localization.catalog,
+		settings.publicHandler,
 	)
 	RegisterIdentityRoutes(router.Group("/api/v1"), identity)
 	RegisterAuthorizationRoutes(router.Group("/api/v1"), authorization, identity)
