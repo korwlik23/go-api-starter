@@ -65,16 +65,16 @@ func projectEnv(t *testing.T) map[string]string {
 	defer file.Close()
 
 	fixed := map[string]string{
-		"__PROJECT__":              "shop-api",
-		"__DB_USER__":              "shop_api",
-		"__DB_RUNTIME_USER__":      "shop_api_rt",
-		"__SUITE_ORIGIN:api__":     "https://shop-api.example.com",
-		"__SUITE_ORIGIN:admin__":   "https://shop-admin.example.com",
-		"__SUITE_ORIGIN:site__":    "https://shop.example.com",
-		"__SUITE_HOST:api__":       "shop-api.example.com",
-		"__PROXY_CIDR__":           "172.20.0.0/16",
-		"__ROOT:BASE_DOMAIN__":     "example.com",
-		"__ROOT:REDIS_PASSWORD__":  "redis-secret",
+		"__PROJECT__":             "shop-api",
+		"__DB_USER__":             "shop_api",
+		"__DB_RUNTIME_USER__":     "shop_api_rt",
+		"__SUITE_ORIGIN:api__":    "https://shop-api.example.com",
+		"__SUITE_ORIGIN:admin__":  "https://shop-admin.example.com",
+		"__SUITE_ORIGIN:site__":   "https://shop.example.com",
+		"__SUITE_HOST:api__":      "shop-api.example.com",
+		"__PROXY_CIDR__":          "172.20.0.0/16",
+		"__ROOT:BASE_DOMAIN__":    "example.com",
+		"__ROOT:REDIS_PASSWORD__": "redis-secret",
 	}
 	values := map[string]string{}
 	scanner := bufio.NewScanner(file)
@@ -244,4 +244,26 @@ func TestSeedMarkerIsStableAndInImage(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(dockerfile), "deploy/infra-stack/bootstrap.version /app/deploy/infra-stack/bootstrap.version")
 	require.Equal(t, "/readyz", env["HEALTHCHECK_PATH"], "infra smoke checks this path")
+}
+
+// เว็บในเครื่องเดียวกัน (suite) เรียก API ผ่าน network ภายใน http://<project>:8080 — ต้องมี alias ที่ไม่ชนกันข้าม suite
+func TestAPIReachableOnInternalNetworkByProjectName(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(templateDir, "docker-compose.yml"))
+	require.NoError(t, err)
+	var compose struct {
+		Services map[string]yaml.Node `yaml:"services"`
+	}
+	require.NoError(t, yaml.Unmarshal(raw, &compose))
+	apiNode := compose.Services["api"]
+	var api struct {
+		Networks map[string]struct {
+			Aliases []string `yaml:"aliases"`
+		} `yaml:"networks"`
+	}
+	require.NoError(t, apiNode.Decode(&api), "api networks must use the map form (aliases)")
+	proxy, ok := api.Networks["proxy"]
+	require.True(t, ok, "api must join the proxy network")
+	require.Contains(t, proxy.Aliases, "__PROJECT__")
+	_, ok = api.Networks["backend"]
+	require.True(t, ok, "api must keep the backend network (Postgres)")
 }

@@ -29,6 +29,7 @@ infra env shop-api         # ดู BOOTSTRAP_EMAIL / BOOTSTRAP_PASSWORD → log
 | **read-only rootfs** | เขียนได้เฉพาะ `/tmp` (tmpfs) และ `/app/var` (volume `data`: media + mail แบบ local) |
 | **Postgres ไม่มี TLS** | `DB_TLS_MODE=disable` — Postgres อยู่ใน network `backend` ภายในเครื่อง ไม่ออกนอกเครื่อง |
 | **IP ผู้ใช้จริง** | `TRUSTED_PROXY_CIDRS` = subnet ของ network `proxy` (Traefik) |
+| **เรียกจาก network ภายใน** | alias `__PROJECT__` ใน network `proxy` → เว็บในเครื่องเดียวกันเรียก `http://<project>:8080` ได้โดยไม่ผ่าน Cloudflare (URL สาธารณะยังเปิดเหมือนเดิม) |
 
 ## ค่าที่ควรตั้งเองหลังติดตั้ง (`infra env <ชื่อ>`)
 

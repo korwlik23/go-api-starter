@@ -113,7 +113,11 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
-    networks: [proxy, backend]
+    networks:
+      proxy:
+        # ชื่อที่ project อื่นในเครื่องใช้เรียก API ผ่าน network ภายใน (http://__PROJECT__:8080) — ไม่ชนกันแม้มีหลาย suite
+        aliases: [__PROJECT__]
+      backend: {}
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"
