@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -266,4 +267,16 @@ func TestAPIReachableOnInternalNetworkByProjectName(t *testing.T) {
 	require.Contains(t, proxy.Aliases, "__PROJECT__")
 	_, ok = api.Networks["backend"]
 	require.True(t, ok, "api must keep the backend network (Postgres)")
+}
+
+// rate limit ต้องนับที่ผู้ใช้จริง: เชื่อ Traefik / เว็บ SSR (network proxy) และ Cloudflare edge
+func TestTrustedProxiesCoverTraefikAndCloudflare(t *testing.T) {
+	env := projectEnv(t)
+	api := serviceEnv(t, loadCompose(t).Services["api"], env)
+	trusted, err := config.ParseTrustedProxyCIDRs(strings.Split(api["TRUSTED_PROXY_CIDRS"], ","))
+	require.NoError(t, err)
+	for _, address := range []string{"172.20.0.5", "162.158.1.1", "104.16.0.1", "2606:4700::1"} {
+		require.True(t, trusted.Contains(netip.MustParseAddr(address)), "%s must be trusted", address)
+	}
+	require.False(t, trusted.Contains(netip.MustParseAddr("203.0.113.7")), "visitors must not be trusted")
 }
