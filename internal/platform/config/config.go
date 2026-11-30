@@ -20,6 +20,7 @@ type Config struct {
 	Database       DatabaseConfig
 	Localization   LocalizationConfig
 	Publishing     PublishingConfig
+	Docs           DocsConfig
 	Media          MediaConfig
 	Mail           MailConfig
 	Identity       IdentityConfig
@@ -105,6 +106,13 @@ type LocalizationConfig struct {
 // operator explicitly selects the account exposed by this API process.
 type PublishingConfig struct {
 	PublicAccountID string
+}
+
+// DocsConfig controls the /docs API reference. The public OpenAPI document is
+// always published there; the admin and site-server documents describe the
+// whole back office and are listed only when an operator opts in.
+type DocsConfig struct {
+	Admin bool
 }
 
 // MediaConfig selects the private object-storage driver used by the media

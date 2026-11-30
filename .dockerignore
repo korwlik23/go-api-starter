@@ -10,5 +10,10 @@
 coverage.*
 node_modules
 openapi
+# /docs embeds the generated OpenAPI documents into the binary.
+!openapi/embed.go
+!openapi/dist/public.openapi.yaml
+!openapi/dist/admin.openapi.yaml
+!openapi/dist/site-server.openapi.yaml
 tests
 tmp

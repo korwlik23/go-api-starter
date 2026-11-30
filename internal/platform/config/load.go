@@ -167,6 +167,9 @@ func Load(lookup LookupFunc) (Config, error) {
 	if cfg.Publishing.PublicAccountID, err = optionalStringValue(lookup, "PUBLIC_ACCOUNT_ID"); err != nil {
 		return Config{}, err
 	}
+	if cfg.Docs.Admin, err = defaultBoolValue(lookup, "API_DOCS_ADMIN", false); err != nil {
+		return Config{}, err
+	}
 	if cfg.Media.StorageRoot, err = optionalStringValue(lookup, "MEDIA_STORAGE_ROOT"); err != nil {
 		return Config{}, err
 	}

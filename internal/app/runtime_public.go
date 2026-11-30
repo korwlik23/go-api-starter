@@ -9,6 +9,7 @@ import (
 	"time"
 
 	operationsgorm "github.com/korwlik23/go-api-starter/internal/modules/operations/adapters/gorm"
+	"github.com/korwlik23/go-api-starter/internal/platform/apidocs"
 	"github.com/korwlik23/go-api-starter/internal/platform/config"
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
 	"github.com/korwlik23/go-api-starter/internal/platform/httpserver"
@@ -186,6 +187,7 @@ func buildPublicRuntime(
 		cors,
 		identity.rateLimits.Baseline,
 	)
+	apidocs.Register(router, apiDocuments(cfg.Docs))
 	RegisterPublicSystemRoutes(
 		router.Group("/api/v1"),
 		localization.locales,

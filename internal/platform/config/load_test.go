@@ -86,6 +86,7 @@ func TestA2(t *testing.T) {
 	require.Equal(t, 21*time.Second, cfg.HTTP.ShutdownTimeout)
 	require.Equal(t, "http://localhost:5173", cfg.Origins.Admin.String())
 	require.Empty(t, cfg.HTTP.TrustedProxyCIDRs)
+	require.False(t, cfg.Docs.Admin, "internal API documents stay off unless API_DOCS_ADMIN is set")
 	require.False(t, cfg.Session.CookieSecure)
 	require.Equal(t, 30*time.Minute, cfg.Session.IdleTimeout)
 	require.Equal(t, uint64(5), cfg.Authentication.Attempts.Threshold)

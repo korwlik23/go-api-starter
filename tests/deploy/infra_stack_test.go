@@ -288,3 +288,12 @@ func TestTrustedProxiesTakeCloudflareListFromInfraStack(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(raw), "\nTRUSTED_PROXY_CIDRS=__PROXY_CIDR__,__CLOUDFLARE_CIDRS__\n")
 }
+
+// /docs เปิดเอกสาร public เสมอ ส่วนเอกสาร admin/site-server ต้องเปิดเองด้วย API_DOCS_ADMIN
+func TestAdminAPIDocsAreOffByDefault(t *testing.T) {
+	env := projectEnv(t)
+	api := serviceEnv(t, loadCompose(t).Services["api"], env)
+	value, ok := api["API_DOCS_ADMIN"]
+	require.True(t, ok, "compose must pass API_DOCS_ADMIN to the api service")
+	require.Equal(t, "false", value)
+}
