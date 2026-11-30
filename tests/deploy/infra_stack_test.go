@@ -74,6 +74,7 @@ func projectEnv(t *testing.T) map[string]string {
 		"__SUITE_ORIGIN:site__":   "https://shop.example.com",
 		"__SUITE_HOST:api__":      "shop-api.example.com",
 		"__PROXY_CIDR__":          "172.20.0.0/16",
+		"__CLOUDFLARE_CIDRS__":    "173.245.48.0/20,162.158.0.0/15,104.16.0.0/13,2606:4700::/32",
 		"__ROOT:BASE_DOMAIN__":    "example.com",
 		"__ROOT:REDIS_PASSWORD__": "redis-secret",
 	}
@@ -279,4 +280,11 @@ func TestTrustedProxiesCoverTraefikAndCloudflare(t *testing.T) {
 		require.True(t, trusted.Contains(netip.MustParseAddr(address)), "%s must be trusted", address)
 	}
 	require.False(t, trusted.Contains(netip.MustParseAddr("203.0.113.7")), "visitors must not be trusted")
+}
+
+// The Cloudflare list lives in infra-stack's Traefik config; a copy here would drift when Cloudflare changes it.
+func TestTrustedProxiesTakeCloudflareListFromInfraStack(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(templateDir, ".env.example"))
+	require.NoError(t, err)
+	require.Contains(t, string(raw), "\nTRUSTED_PROXY_CIDRS=__PROXY_CIDR__,__CLOUDFLARE_CIDRS__\n")
 }
