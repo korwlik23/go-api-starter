@@ -42,6 +42,10 @@ type BootstrapPermission struct {
 	ID    string
 	Key   string
 	Scope modular.PermissionScope
+	// Optional permissions belong to optional modules. They are granted even
+	// while their module is off (and so inactive), so the owner can use the
+	// module as soon as it is enabled and the granted set never changes.
+	Optional bool
 }
 
 type BootstrapRecord struct {
@@ -346,8 +350,9 @@ func bootstrapPermissionCatalog(
 	for _, manifest := range registry.Ordered() {
 		for _, permission := range manifest.Permissions {
 			permissions = append(permissions, BootstrapPermission{
-				Key:   permission.Key,
-				Scope: permission.Scope,
+				Key:      permission.Key,
+				Scope:    permission.Scope,
+				Optional: manifest.Tier == modular.TierOptional,
 			})
 		}
 	}

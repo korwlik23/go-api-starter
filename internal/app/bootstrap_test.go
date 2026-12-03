@@ -30,7 +30,8 @@ func TestBootstrapCreatesDynamicPermissionDrivenFoundationOnce(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, result.Created)
 	require.True(t, store.created)
-	require.Len(t, store.record.Permissions, 47)
+	// Optional module permissions are granted too; they take effect only once the module is enabled.
+	require.Len(t, store.record.Permissions, 49)
 	require.NotEmpty(t, store.record.AccountRoleID)
 	require.NotEmpty(t, store.record.SystemRoleID)
 	require.NotEmpty(t, store.record.MembershipRoleAssignmentID)
@@ -209,4 +210,29 @@ func newBootstrapForTest(
 	})
 	require.NoError(t, err)
 	return bootstrap
+}
+
+func TestBootstrapPermissionCatalogMarksOptionalModulePermissions(t *testing.T) {
+	t.Parallel()
+
+	registry, err := Modules()
+	require.NoError(t, err)
+	optional := map[string]bool{}
+	for _, permission := range bootstrapPermissionCatalog(registry) {
+		optional[permission.Key] = permission.Optional
+	}
+	require.True(t, optional["api_keys.keys.manage.own"])
+	require.False(t, optional["settings.global.manage.system"])
+}
+
+func TestBootstrapPermissionUsability(t *testing.T) {
+	t.Parallel()
+
+	core := BootstrapPermission{Key: "settings.global.read.system", Scope: modular.ScopeSystem}
+	optional := BootstrapPermission{Key: "api_keys.keys.read.own", Scope: modular.ScopeOwn, Optional: true}
+	require.True(t, bootstrapPermissionUsable(core, bootstrapPermissionRecord{Key: core.Key, Scope: "system", Active: true}))
+	require.False(t, bootstrapPermissionUsable(core, bootstrapPermissionRecord{Key: core.Key, Scope: "system", Active: false}))
+	require.True(t, bootstrapPermissionUsable(optional, bootstrapPermissionRecord{Key: optional.Key, Scope: "own", Active: false}))
+	require.False(t, bootstrapPermissionUsable(optional, bootstrapPermissionRecord{Key: optional.Key, Scope: "any", Active: false}))
+	require.False(t, bootstrapPermissionUsable(optional, bootstrapPermissionRecord{Key: "other.key.read.own", Scope: "own", Active: true}))
 }

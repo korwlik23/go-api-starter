@@ -95,7 +95,7 @@ func TestBootstrapIntegrationIsAtomicAndIdempotent(t *testing.T) {
 		"user_profiles":           1,
 		"memberships":             1,
 		"roles":                   2,
-		"role_permissions":        45,
+		"role_permissions":        49,
 		"membership_roles":        1,
 		"system_role_assignments": 1,
 		"audit_events":            1,

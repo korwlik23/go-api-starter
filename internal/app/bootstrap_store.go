@@ -398,13 +398,20 @@ func (session *bootstrapSession) permissions(
 		return nil, ErrBootstrapConflict
 	}
 	for index, record := range records {
-		if !record.Active ||
-			record.Key != expected[index].Key ||
-			record.Scope != string(expected[index].Scope) {
+		if !bootstrapPermissionUsable(expected[index], record) {
 			return nil, ErrBootstrapConflict
 		}
 	}
 	return records, nil
+}
+
+// bootstrapPermissionUsable matches a catalogue row to the expected permission.
+// Core and default permissions must be active; optional ones may be inactive
+// because their module is off.
+func bootstrapPermissionUsable(expected BootstrapPermission, record bootstrapPermissionRecord) bool {
+	return record.Key == expected.Key &&
+		record.Scope == string(expected.Scope) &&
+		(record.Active || expected.Optional)
 }
 
 var _ BootstrapStore = (*GormBootstrapStore)(nil)
