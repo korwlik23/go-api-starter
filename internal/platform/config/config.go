@@ -26,6 +26,13 @@ type Config struct {
 	Identity       IdentityConfig
 	RateLimits     RateLimitsConfig
 	Redis          RedisConfig
+	Modules        ModulesConfig
+}
+
+// ModulesConfig lists the optional modules this deployment turns on. Core and
+// default modules are always on; an empty list keeps every optional module off.
+type ModulesConfig struct {
+	Enabled []string
 }
 
 type AppConfig struct {

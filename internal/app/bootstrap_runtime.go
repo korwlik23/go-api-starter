@@ -51,9 +51,13 @@ func RunBootstrap(
 	if err != nil {
 		return BootstrapResult{}, ErrBootstrapFailed
 	}
+	enabled, err := enabledModuleConfiguration(registry, cfg.Modules.Enabled)
+	if err != nil {
+		return BootstrapResult{}, err
+	}
 	moduleProbe, err := newModuleProjectionProbe(
 		registry,
-		enabledModuleConfiguration(registry),
+		enabled,
 		moduleRepository,
 	)
 	if err != nil || moduleProbe(ctx) != nil {

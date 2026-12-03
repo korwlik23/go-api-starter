@@ -48,9 +48,13 @@ func buildPublicRuntime(
 	if err != nil {
 		return fail(err)
 	}
+	enabledModules, err := enabledModuleConfiguration(moduleRegistry, cfg.Modules.Enabled)
+	if err != nil {
+		return fail(err)
+	}
 	moduleProbe, err := newModuleProjectionProbe(
 		moduleRegistry,
-		enabledModuleConfiguration(moduleRegistry),
+		enabledModules,
 		moduleRepository,
 	)
 	if err != nil {
@@ -175,6 +179,10 @@ func buildPublicRuntime(
 		Timeout: cfg.Database.ConnectTimeout,
 		Probes:  readinessProbes,
 	})
+	moduleRouteGate, err := newModuleRouteGate(moduleRegistry, enabledModules)
+	if err != nil {
+		return fail(err)
+	}
 	router := httpserver.NewRouter(readiness)
 	if trustedProxies.Enabled() {
 		if err := router.SetTrustedProxies(trustedProxies.Strings()); err != nil {
@@ -186,6 +194,7 @@ func buildPublicRuntime(
 		platformmiddleware.RequestID(nil),
 		cors,
 		identity.rateLimits.Baseline,
+		moduleRouteGate,
 	)
 	apidocs.Register(router, apiDocuments(cfg.Docs))
 	RegisterPublicSystemRoutes(

@@ -59,6 +59,10 @@ func Migrate(ctx context.Context, lookup config.LookupFunc) (result error) {
 	if err != nil {
 		return err
 	}
+	enabledModules, err := enabledModuleConfiguration(moduleRegistry, cfg.Modules.Enabled)
+	if err != nil {
+		return err
+	}
 	moduleRepository, err := operationsgorm.NewModuleStateRepository(
 		db,
 		cfg.Database.MigrationLockTimeout,
@@ -93,15 +97,11 @@ func Migrate(ctx context.Context, lookup config.LookupFunc) (result error) {
 			if revisionErr != nil {
 				return revisionErr
 			}
-			enabled := make(map[string]bool)
-			for _, manifest := range moduleRegistry.Ordered() {
-				enabled[manifest.ID] = true
-			}
 			_, reconcileErr := moduleReconciler.Execute(
 				ctx,
 				operationsapp.ReconcileRequest{
 					Registry:         moduleRegistry,
-					Enabled:          enabled,
+					Enabled:          enabledModules,
 					ExpectedRevision: revision,
 				},
 			)

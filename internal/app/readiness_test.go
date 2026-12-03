@@ -14,7 +14,8 @@ func TestModuleProjectionProbeFailsClosed(t *testing.T) {
 
 	registry, err := Modules()
 	require.NoError(t, err)
-	enabled := enabledModuleConfiguration(registry)
+	enabled, err := enabledModuleConfiguration(registry, nil)
+	require.NoError(t, err)
 
 	reader := &projectionReaderFake{
 		snapshot: ports.ReconcileSnapshot{

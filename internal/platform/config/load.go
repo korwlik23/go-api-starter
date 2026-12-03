@@ -158,6 +158,9 @@ func Load(lookup LookupFunc) (Config, error) {
 	if cfg.Database.ConnectionMaxLifetime, err = durationValue(lookup, "DB_CONNECTION_MAX_LIFETIME"); err != nil {
 		return Config{}, err
 	}
+	if cfg.Modules.Enabled, err = optionalListValue(lookup, "MODULES_ENABLED"); err != nil {
+		return Config{}, err
+	}
 	if cfg.Localization.InitialLocales, err = listValue(lookup, "INITIAL_LOCALES"); err != nil {
 		return Config{}, err
 	}
@@ -398,6 +401,14 @@ func listValue(lookup LookupFunc, key string) ([]string, error) {
 		}
 	}
 	return items, nil
+}
+
+// optionalListValue reads a comma list whose absence means "none".
+func optionalListValue(lookup LookupFunc, key string) ([]string, error) {
+	if _, ok := lookup(key); !ok {
+		return []string{}, nil
+	}
+	return listValue(lookup, key)
 }
 
 func originListValue(lookup LookupFunc, key string) ([]url.URL, error) {

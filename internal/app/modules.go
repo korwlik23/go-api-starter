@@ -1,6 +1,8 @@
 package app
 
 import (
+	"fmt"
+
 	"github.com/korwlik23/go-api-starter/internal/modular"
 	accountsmodule "github.com/korwlik23/go-api-starter/internal/modules/accounts"
 	auditmodule "github.com/korwlik23/go-api-starter/internal/modules/audit"
@@ -33,13 +35,44 @@ func Modules() (*modular.Registry, error) {
 	})
 }
 
-func enabledModuleConfiguration(registry *modular.Registry) map[string]bool {
+// enabledModuleConfiguration turns MODULES_ENABLED into the full module state:
+// core and default modules are always on, optional modules only when listed.
+// Dependencies of a listed module must be listed too, so turning a module on
+// never switches another one on silently.
+func enabledModuleConfiguration(
+	registry *modular.Registry,
+	requested []string,
+) (map[string]bool, error) {
 	enabled := make(map[string]bool)
 	if registry == nil {
-		return enabled
+		return enabled, nil
 	}
 	for _, manifest := range registry.Ordered() {
-		enabled[manifest.ID] = true
+		enabled[manifest.ID] = manifest.Tier != modular.TierOptional
 	}
-	return enabled
+	for _, id := range requested {
+		manifest, exists := registry.Manifest(id)
+		if !exists {
+			return nil, fmt.Errorf("MODULES_ENABLED: unknown module %s", id)
+		}
+		if manifest.Tier != modular.TierOptional {
+			return nil, fmt.Errorf("MODULES_ENABLED: module %s is not optional", id)
+		}
+		enabled[id] = true
+	}
+	for _, manifest := range registry.Ordered() {
+		if !enabled[manifest.ID] {
+			continue
+		}
+		for _, dependency := range manifest.Dependencies {
+			if !enabled[dependency] {
+				return nil, fmt.Errorf(
+					"MODULES_ENABLED: module %s requires %s",
+					manifest.ID,
+					dependency,
+				)
+			}
+		}
+	}
+	return enabled, nil
 }
