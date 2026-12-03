@@ -2,6 +2,7 @@ package app
 
 import (
 	accountsmodule "github.com/korwlik23/go-api-starter/internal/modules/accounts"
+	apikeysmodule "github.com/korwlik23/go-api-starter/internal/modules/api_keys"
 	auditmodule "github.com/korwlik23/go-api-starter/internal/modules/audit"
 	authorizationmodule "github.com/korwlik23/go-api-starter/internal/modules/authorization"
 	discoverabilitymodule "github.com/korwlik23/go-api-starter/internal/modules/discoverability"
@@ -30,5 +31,6 @@ func MigrationModules() []database.MigrationModule {
 		mediamodule.MigrationModule(),
 		navigationmodule.MigrationModule(),
 		discoverabilitymodule.MigrationModule(),
+		apikeysmodule.MigrationModule(),
 	}
 }
