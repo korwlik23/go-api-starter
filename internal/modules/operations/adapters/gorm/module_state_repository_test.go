@@ -71,6 +71,8 @@ func TestModuleStateRepositoryReconcilesAtomically(t *testing.T) {
 		"localization":    true,
 		"audit":           true,
 		"operations":      true,
+		"settings":        true,
+		"notifications":   true,
 		"publishing":      false,
 		"media":           false,
 		"navigation":      false,
@@ -97,8 +99,14 @@ func TestModuleStateRepositoryReconcilesAtomically(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, second.Revision, currentRevision)
 
-	require.Equal(t, int64(10), tableCount(t, ctx, db, "module_states"))
-	require.Equal(t, int64(35), tableCount(t, ctx, db, "permissions"))
+	// Counts follow the registry so adding a module or permission does not break this test.
+	manifests := registry.Ordered()
+	permissionCount := 0
+	for _, manifest := range manifests {
+		permissionCount += len(manifest.Permissions)
+	}
+	require.Equal(t, int64(len(manifests)), tableCount(t, ctx, db, "module_states"))
+	require.Equal(t, int64(permissionCount), tableCount(t, ctx, db, "permissions"))
 	snapshot, err := repository.CurrentSnapshot(ctx)
 	require.NoError(t, err)
 	require.NoError(t, operationsapp.VerifyProjection(registry, enabled, snapshot))
