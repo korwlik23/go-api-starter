@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
+	adminapi "github.com/korwlik23/go-api-starter/internal/generated/admin"
 	identitydomain "github.com/korwlik23/go-api-starter/internal/modules/identity/domain"
 	settingsapp "github.com/korwlik23/go-api-starter/internal/modules/settings/application"
 	settingsdomain "github.com/korwlik23/go-api-starter/internal/modules/settings/domain"
@@ -45,7 +46,7 @@ func (handler *Handler) List(ctx *gin.Context) {
 		return
 	}
 	ctx.Header("Cache-Control", "no-store")
-	ctx.JSON(http.StatusOK, gin.H{"items": items})
+	ctx.JSON(http.StatusOK, settingListResponse(items))
 }
 
 func (handler *Handler) Update(ctx *gin.Context) {
@@ -64,7 +65,21 @@ func (handler *Handler) Update(ctx *gin.Context) {
 		writeServiceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, item)
+	ctx.JSON(http.StatusOK, settingResponse(item))
+}
+
+func settingListResponse(items []settingsdomain.Setting) adminapi.SettingListResponse {
+	body := adminapi.SettingListResponse{Items: make([]adminapi.Setting, 0, len(items))}
+	for _, item := range items {
+		body.Items = append(body.Items, settingResponse(item))
+	}
+	return body
+}
+
+// settingResponse maps the domain value to the contract shape; the domain
+// struct has no JSON tags, so encoding it directly leaked Go field names.
+func settingResponse(item settingsdomain.Setting) adminapi.Setting {
+	return adminapi.Setting{Key: item.Key, Value: item.Value, Version: int(item.Version)}
 }
 
 func authenticatedUserID(ctx *gin.Context) (string, bool) {
