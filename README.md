@@ -101,6 +101,27 @@ payloads are stored with the existing token-delivery records before the mail ada
 | --- | --- | --- |
 | `IDENTITY_REGISTRATION_ENABLED` | `true` | Enables self-service registration and verification resend |
 
+## API keys (optional module)
+
+Off by default. Set `MODULES_ENABLED=api_keys` and run migrations to turn it on. Users who hold
+`api_keys.keys.manage.own` create keys in the admin app (`/api-keys`). The full token is shown once;
+only an HMAC of the secret is stored (`SESSION_TOKEN_PEPPER`, domain `api_keys.secret.v1`).
+
+```
+curl -H "Authorization: Bearer ak_<prefix>_<secret>" https://api.example.com/api/v1/settings
+```
+
+- A key works only on routes guarded by a permission. Session-only routes such as `/auth/session` treat it as anonymous.
+- What a key may do is its scopes intersected with the owner's permissions at request time.
+  Revoking a role from the owner, disabling the owner or moving them to another account takes effect at once.
+- Keys can never carry `identity`, `authorization`, `accounts` or `api_keys` permissions, and cannot manage keys.
+- Bearer requests without a session cookie skip CSRF. A request with both a cookie and a bearer is refused (400).
+- Creating and revoking keys writes `apikeys.key.created` / `apikeys.key.revoked` audit events.
+
+**Existing installs:** bootstrap grants the two `api_keys.*` permissions only to new installs. A grantor
+must already hold a permission to grant it, so on an install bootstrapped before this module existed
+nobody can grant them through the API yet. Fresh installs are unaffected.
+
 ## Private media storage
 
 `MEDIA_STORAGE_DRIVER=local` ใช้ `MEDIA_STORAGE_ROOT` ตามค่าเริ่มต้น หากตั้งเป็น `s3`
