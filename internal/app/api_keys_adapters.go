@@ -71,6 +71,8 @@ func (adapter apiKeyGrantedPermissions) GrantedPermissions(ctx context.Context, 
 	return keys, nil
 }
 
+const maxAuditedScopes = 32
+
 type apiKeyAuditor struct{ appender authorizationAuditAppender }
 
 func (auditor apiKeyAuditor) RecordKeyEvent(ctx context.Context, event apikeysapp.KeyAuditEvent) error {
@@ -79,7 +81,13 @@ func (auditor apiKeyAuditor) RecordKeyEvent(ctx context.Context, event apikeysap
 	}
 	data := map[string]any{"key_id": event.KeyID, "prefix": event.Prefix}
 	if event.Scopes != nil {
-		data["scopes"] = event.Scopes
+		// Audit payload arrays hold at most 32 items of type any.
+		scopes := make([]any, 0, min(len(event.Scopes), maxAuditedScopes))
+		for _, scope := range event.Scopes[:min(len(event.Scopes), maxAuditedScopes)] {
+			scopes = append(scopes, scope)
+		}
+		data["scopes"] = scopes
+		data["scope_count"] = len(event.Scopes)
 	}
 	_, err := auditor.appender.Execute(ctx, auditapp.AppendCommand{
 		Scope: auditdomain.ScopeAccount, AccountID: event.AccountID,

@@ -39,7 +39,7 @@ type Auditor interface {
 }
 
 type KeyAuditEvent struct {
-	Action      string // api_keys.key.created or api_keys.key.revoked
+	Action      string // AuditKeyCreated or AuditKeyRevoked
 	AccountID   string
 	ActorUserID string
 	RequestID   string
@@ -49,8 +49,9 @@ type KeyAuditEvent struct {
 }
 
 const (
-	AuditKeyCreated = "api_keys.key.created"
-	AuditKeyRevoked = "api_keys.key.revoked"
+	// Audit actions allow no underscore, so the module ID is written "apikeys".
+	AuditKeyCreated = "apikeys.key.created"
+	AuditKeyRevoked = "apikeys.key.revoked"
 )
 
 // SecretCodec generates and checks key secrets (platform/crypto.TokenCodec).
