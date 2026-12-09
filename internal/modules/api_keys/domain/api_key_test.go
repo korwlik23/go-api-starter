@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -125,4 +126,16 @@ func TestKeyAllowsOnlyItsScopes(t *testing.T) {
 	key := APIKey{Scopes: []string{"media.assets.read.own"}}
 	require.True(t, key.Allows("media.assets.read.own"))
 	require.False(t, key.Allows("media.assets.write.own"))
+}
+
+func TestNormalizeScopesCapsTheScopeCount(t *testing.T) {
+	scopes := make([]string, MaxScopes+1)
+	for index := range scopes {
+		scopes[index] = "cms.resource" + strconv.Itoa(index) + ".read.any"
+	}
+	_, err := NormalizeScopes(scopes)
+	require.ErrorIs(t, err, ErrInvalidKey)
+
+	_, err = NormalizeScopes(scopes[:MaxScopes])
+	require.NoError(t, err)
 }

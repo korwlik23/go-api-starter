@@ -17,6 +17,8 @@ const (
 	tokenMarker     = "ak_"
 	maxSecretLength = 128
 	maxNameLength   = 100
+	// MaxScopes matches the maxItems of APIKeyCreateRequest.scopes.
+	MaxScopes = 64
 	// MaxLifetime caps how far ahead an expiry may be set.
 	MaxLifetime = 366 * 24 * time.Hour
 )
@@ -89,7 +91,7 @@ func NewKey(input NewKeyInput) (APIKey, error) {
 // NormalizeScopes validates permission keys, rejects denied modules, and
 // returns them sorted without duplicates.
 func NormalizeScopes(scopes []string) ([]string, error) {
-	if len(scopes) == 0 {
+	if len(scopes) == 0 || len(scopes) > MaxScopes {
 		return nil, ErrInvalidKey
 	}
 	result := make([]string, 0, len(scopes))
