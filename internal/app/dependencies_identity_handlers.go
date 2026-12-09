@@ -17,7 +17,12 @@ func newIdentityHandlers(
 	cookie *identityhttp.SessionCookie,
 	trustedProxies config.TrustedProxySet,
 ) (identityhttp.RouteHandlers, error) {
-	csrfHandler, err := identityhttp.NewCSRFHandler(useCases.createAnonymous, cookie.Write)
+	csrfHandler, err := identityhttp.NewCSRFHandler(
+		useCases.createAnonymous,
+		useCases.reissueCSRF,
+		func(ctx *gin.Context) (string, error) { return ctx.Cookie(cookie.Name()) },
+		cookie.Write,
+	)
 	if err != nil {
 		return identityhttp.RouteHandlers{}, err
 	}

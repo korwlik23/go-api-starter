@@ -32,3 +32,15 @@ type SessionRotator interface {
 		replacement domain.Session,
 	) error
 }
+
+// SessionCSRFReplacer swaps the CSRF token hash of a live session in place,
+// keeping its session token and expiry so a reloaded client can get a usable
+// token without starting a new session.
+type SessionCSRFReplacer interface {
+	ReplaceCSRFTokenHash(
+		ctx context.Context,
+		sessionHash domain.TokenHash,
+		csrfHash domain.TokenHash,
+		now time.Time,
+	) (bool, error)
+}

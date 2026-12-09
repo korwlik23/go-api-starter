@@ -320,3 +320,35 @@ func sessionRepositoryDatabase(t *testing.T) (*gormdb.DB, sqlmock.Sqlmock) {
 	require.NoError(t, err)
 	return db, mock
 }
+
+func TestSessionRepositoryReplacesCSRFHashOnlyForLiveSessions(t *testing.T) {
+	db, mock := sessionRepositoryDatabase(t)
+	repository, err := NewSessionRepository(db)
+	require.NoError(t, err)
+
+	now := time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)
+	sessionHash := identitydomain.TokenHash{1, 2, 3}
+	csrfHash := identitydomain.TokenHash{7, 8, 9}
+	statement := regexp.QuoteMeta(
+		`UPDATE "sessions" SET "csrf_token_hash"=$1 WHERE token_hash = $2 AND revoked_at IS NULL AND idle_expires_at > $3 AND absolute_expires_at > $4`,
+	)
+
+	mock.ExpectBegin()
+	mock.ExpectExec(statement).
+		WithArgs(csrfHash[:], sessionHash[:], now, now).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+	replaced, err := repository.ReplaceCSRFTokenHash(context.Background(), sessionHash, csrfHash, now)
+	require.NoError(t, err)
+	require.True(t, replaced)
+
+	mock.ExpectBegin()
+	mock.ExpectExec(statement).
+		WithArgs(csrfHash[:], sessionHash[:], now, now).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectCommit()
+	replaced, err = repository.ReplaceCSRFTokenHash(context.Background(), sessionHash, csrfHash, now)
+	require.NoError(t, err)
+	require.False(t, replaced)
+	require.NoError(t, mock.ExpectationsWereMet())
+}

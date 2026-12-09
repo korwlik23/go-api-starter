@@ -17,6 +17,7 @@ import (
 // Identity use cases: application services composed from repositories and security.
 type identityUseCases struct {
 	createAnonymous    *sessionapp.CreateAnonymous
+	reissueCSRF        *sessionapp.ReissueCSRF
 	login              *authapp.LoginFlow
 	revoke             *sessionapp.Revoke
 	enrollMFA          *mfaapp.Enroller
@@ -65,6 +66,13 @@ func newIdentityUseCases(
 		Repository: repositories.sessions, SessionTokens: security.sessionTokens,
 		CSRFTokens: security.csrfTokens, NewID: newRuntimeID, Now: time.Now,
 		IdleTTL: cfg.Session.IdleTimeout, AbsoluteTTL: cfg.Session.AbsoluteTimeout,
+	})
+	if err != nil {
+		return identityUseCases{}, err
+	}
+	reissueCSRF, err := sessionapp.NewReissueCSRF(sessionapp.ReissueCSRFDependencies{
+		Repository: repositories.sessions, SessionTokens: security.sessionTokens,
+		CSRFTokens: security.csrfTokens, Now: time.Now,
 	})
 	if err != nil {
 		return identityUseCases{}, err
@@ -176,7 +184,7 @@ func newIdentityUseCases(
 		return identityUseCases{}, err
 	}
 	return identityUseCases{
-		createAnonymous: createAnonymous, login: login, revoke: revoke,
+		createAnonymous: createAnonymous, reissueCSRF: reissueCSRF, login: login, revoke: revoke,
 		enrollMFA: enrollMFA, confirmMFA: confirmMFA,
 		verifyMFA: verifyMFA, verifyRecovery: verifyRecovery,
 		requestRecovery: requestRecovery, resetPassword: resetPassword,

@@ -206,6 +206,25 @@ func (repository *SessionRepository) RevokeOwnedByID(
 	return result.RowsAffected == 1, nil
 }
 
+func (repository *SessionRepository) ReplaceCSRFTokenHash(
+	ctx context.Context,
+	sessionHash identitydomain.TokenHash,
+	csrfHash identitydomain.TokenHash,
+	now time.Time,
+) (bool, error) {
+	result := repository.db.WithContext(ctx).
+		Model(&sessionRecord{}).
+		Where(
+			"token_hash = ? AND revoked_at IS NULL AND idle_expires_at > ? AND absolute_expires_at > ?",
+			sessionHash[:], now, now,
+		).
+		Update("csrf_token_hash", csrfHash[:])
+	if result.Error != nil {
+		return false, fmt.Errorf("replace session csrf token: %w", result.Error)
+	}
+	return result.RowsAffected == 1, nil
+}
+
 func (repository *SessionRepository) Rotate(
 	ctx context.Context,
 	currentHash identitydomain.TokenHash,
