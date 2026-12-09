@@ -41,6 +41,9 @@ type identityRuntime struct {
 	rateLimits         identityhttp.RateLimits
 	authenticate       gin.HandlerFunc
 	csrf               gin.HandlerFunc
+	// csrfAllowingBearer replaces csrf when the api_keys module is enabled.
+	csrfAllowingBearer gin.HandlerFunc
+	cookieName         string
 }
 
 func buildIdentityRuntime(
@@ -150,14 +153,20 @@ func buildIdentityRuntime(
 	if err != nil {
 		return identityRuntime{}, err
 	}
-	csrf, err := platformmiddleware.NewCSRF(platformmiddleware.CSRFConfig{
+	csrfConfig := platformmiddleware.CSRFConfig{
 		TrustedOrigin: cfg.Origins.Admin.String(),
 		CookieName:    cookie.Name(),
 		Sessions:      repositories.sessions,
 		SessionTokens: security.sessionTokens,
 		CSRFTokens:    security.csrfTokens,
 		Now:           time.Now,
-	})
+	}
+	csrf, err := platformmiddleware.NewCSRF(csrfConfig)
+	if err != nil {
+		return identityRuntime{}, err
+	}
+	csrfConfig.AllowBearerWithoutSessionCookie = true
+	csrfAllowingBearer, err := platformmiddleware.NewCSRF(csrfConfig)
 	if err != nil {
 		return identityRuntime{}, err
 	}
@@ -172,5 +181,6 @@ func buildIdentityRuntime(
 		handlers: handlers, mailSender: mailSender, profile: profileHandler, password: passwordHandler,
 		adminUserLifecycle: adminUserLifecycle, rateLimits: rateLimits,
 		authenticate: authenticate, csrf: csrf,
+		csrfAllowingBearer: csrfAllowingBearer, cookieName: cookie.Name(),
 	}, nil
 }

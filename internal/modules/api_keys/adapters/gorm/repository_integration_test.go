@@ -1,4 +1,4 @@
-package gorm
+package gorm_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/korwlik23/go-api-starter/internal/app"
+	apikeysgorm "github.com/korwlik23/go-api-starter/internal/modules/api_keys/adapters/gorm"
 	"github.com/korwlik23/go-api-starter/internal/modules/api_keys/domain"
 	"github.com/korwlik23/go-api-starter/internal/modules/api_keys/ports"
 	"github.com/korwlik23/go-api-starter/internal/platform/config"
@@ -22,7 +23,7 @@ import (
 func TestRepositoryStoresOwnerScopedKeys(t *testing.T) {
 	db := integrationDatabase(t)
 	ctx := context.Background()
-	repository, err := NewRepository(db)
+	repository, err := apikeysgorm.NewRepository(db)
 	require.NoError(t, err)
 
 	accountID := insertAccount(t, db)

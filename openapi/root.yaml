@@ -100,6 +100,10 @@ paths:
     $ref: ./modules/settings/settings.yaml#/paths/~1settings~1{key}
   /public/site-settings:
     $ref: ./modules/settings/settings.yaml#/paths/~1public~1site-settings
+  /api-keys:
+    $ref: ./modules/api_keys/api-keys.yaml#/paths/~1api-keys
+  /api-keys/{key_id}:
+    $ref: ./modules/api_keys/api-keys.yaml#/paths/~1api-keys~1{key_id}
   /notifications:
     $ref: ./modules/notifications/notifications.yaml#/paths/~1notifications
   /notifications/{notification_id}/read:

@@ -1,0 +1,95 @@
+paths:
+  /api-keys:
+    get:
+      tags: [API keys]
+      summary: List the caller's own API keys in the current account.
+      description: Available only when MODULES_ENABLED includes api_keys. Secrets are never returned.
+      operationId: listAPIKeys
+      x-surfaces: [admin]
+      x-required-permission: api_keys.keys.read.own
+      security: [{SessionCookie: []}]
+      responses:
+        '200':
+          description: The caller's keys, newest first.
+          content: {application/json: {schema: {$ref: '#/components/schemas/APIKeyListResponse'}}}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+    post:
+      tags: [API keys]
+      summary: Create an API key limited to scopes the caller already holds.
+      description: >-
+        The token is returned once in this response and cannot be read again.
+        Scopes from the identity, authorization, accounts and api_keys modules
+        are refused.
+      operationId: createAPIKey
+      x-surfaces: [admin]
+      x-required-permission: api_keys.keys.manage.own
+      security: [{SessionCookie: [], CSRFToken: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/APIKeyCreateRequest'}}}
+      responses:
+        '201':
+          description: Created key with its one-time token.
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/CreatedAPIKey'}}}
+        '400': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+  /api-keys/{key_id}:
+    delete:
+      tags: [API keys]
+      summary: Revoke one of the caller's own API keys.
+      description: Revoking an already revoked key succeeds without a second audit event.
+      operationId: revokeAPIKey
+      x-surfaces: [admin]
+      x-required-permission: api_keys.keys.manage.own
+      security: [{SessionCookie: [], CSRFToken: []}]
+      parameters:
+        - name: key_id
+          in: path
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 64}
+      responses:
+        '200':
+          description: The revoked key.
+          content: {application/json: {schema: {$ref: '#/components/schemas/APIKey'}}}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+components:
+  schemas:
+    APIKeyListResponse:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/APIKey'}}
+    APIKey:
+      type: object
+      required: [id, name, prefix, scopes, created_at]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        prefix: {type: string, pattern: '^[a-z0-9]{8}$'}
+        scopes: {type: array, items: {type: string}}
+        created_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time, nullable: true}
+        revoked_at: {type: string, format: date-time, nullable: true}
+        last_used_at: {type: string, format: date-time, nullable: true}
+    CreatedAPIKey:
+      type: object
+      required: [key, token]
+      properties:
+        key: {$ref: '#/components/schemas/APIKey'}
+        token:
+          type: string
+          description: 'Full credential, shown once. Send it as an "Authorization: Bearer <token>" header.'
+    APIKeyCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [name, scopes]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        scopes: {type: array, minItems: 1, maxItems: 64, items: {type: string, maxLength: 160}}
+        expires_at: {type: string, format: date-time, nullable: true}

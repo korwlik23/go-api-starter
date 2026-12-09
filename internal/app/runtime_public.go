@@ -164,6 +164,17 @@ func buildPublicRuntime(
 	if err != nil {
 		return fail(err)
 	}
+	var apiKeys apiKeysRuntime
+	if enabledModules["api_keys"] {
+		apiKeys, err = buildAPIKeysRuntime(db, cfg, authorization, logger)
+		if err != nil {
+			return fail(err)
+		}
+		identity, err = withAPIKeyAuthentication(identity, apiKeys, identity.cookieName, logger)
+		if err != nil {
+			return fail(err)
+		}
+	}
 
 	readinessProbes := []httpserver.Probe{
 		{Name: "database", Critical: true, Check: sqlDB.PingContext},
@@ -211,6 +222,7 @@ func buildPublicRuntime(
 	RegisterNotificationsRoutes(router.Group("/api/v1"), notifications, identity)
 	RegisterOperationsJobRoutes(router.Group("/api/v1"), operationsJobs, identity)
 	RegisterCMSRoutes(router.Group("/api/v1"), cms, identity)
+	RegisterAPIKeyRoutes(router.Group("/api/v1"), apiKeys, identity)
 	protectedSystem := router.Group("/api/v1")
 	protectedSystem.Use(identity.authenticate, identity.csrf)
 	RegisterProtectedSystemRoutes(

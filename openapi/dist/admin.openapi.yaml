@@ -120,6 +120,92 @@ paths:
       tags:
         - Accounts
       x-required-permission: accounts.memberships.manage.system
+  /api-keys:
+    get:
+      description: Available only when MODULES_ENABLED includes api_keys. Secrets are never returned.
+      operationId: listAPIKeys
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIKeyListResponse'
+          description: The caller's keys, newest first.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - SessionCookie: []
+      summary: List the caller's own API keys in the current account.
+      tags:
+        - API keys
+      x-required-permission: api_keys.keys.read.own
+    post:
+      description: The token is returned once in this response and cannot be read again. Scopes from the identity, authorization, accounts and api_keys modules are refused.
+      operationId: createAPIKey
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/APIKeyCreateRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedAPIKey'
+          description: Created key with its one-time token.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Create an API key limited to scopes the caller already holds.
+      tags:
+        - API keys
+      x-required-permission: api_keys.keys.manage.own
+  /api-keys/{key_id}:
+    delete:
+      description: Revoking an already revoked key succeeds without a second audit event.
+      operationId: revokeAPIKey
+      parameters:
+        - in: path
+          name: key_id
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 1
+            type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIKey'
+          description: The revoked key.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Revoke one of the caller's own API keys.
+      tags:
+        - API keys
+      x-required-permission: api_keys.keys.manage.own
   /audit/events:
     get:
       operationId: listAuditEvents
@@ -3322,6 +3408,72 @@ components:
         - question
         - answer
       type: object
+    APIKey:
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        expires_at:
+          format: date-time
+          nullable: true
+          type: string
+        id:
+          type: string
+        last_used_at:
+          format: date-time
+          nullable: true
+          type: string
+        name:
+          type: string
+        prefix:
+          pattern: ^[a-z0-9]{8}$
+          type: string
+        revoked_at:
+          format: date-time
+          nullable: true
+          type: string
+        scopes:
+          items:
+            type: string
+          type: array
+      required:
+        - id
+        - name
+        - prefix
+        - scopes
+        - created_at
+      type: object
+    APIKeyCreateRequest:
+      additionalProperties: false
+      properties:
+        expires_at:
+          format: date-time
+          nullable: true
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        scopes:
+          items:
+            maxLength: 160
+            type: string
+          maxItems: 64
+          minItems: 1
+          type: array
+      required:
+        - name
+        - scopes
+      type: object
+    APIKeyListResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/APIKey'
+          type: array
+      required:
+        - items
+      type: object
     AccountRoleAssignmentRequest:
       additionalProperties: false
       properties:
@@ -4213,6 +4365,17 @@ components:
         - scope
         - account_id
         - name
+      type: object
+    CreatedAPIKey:
+      properties:
+        key:
+          $ref: '#/components/schemas/APIKey'
+        token:
+          description: 'Full credential, shown once. Send it as an "Authorization: Bearer <token>" header.'
+          type: string
+      required:
+        - key
+        - token
       type: object
     CurrentAccountResponse:
       additionalProperties: false
