@@ -4,13 +4,20 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
+	"net/url"
 	"strings"
 	"time"
 
 	identitydomain "github.com/korwlik23/go-api-starter/internal/modules/identity/domain"
 	"github.com/korwlik23/go-api-starter/internal/modules/identity/ports"
 	platformcrypto "github.com/korwlik23/go-api-starter/internal/platform/crypto"
+	platformmail "github.com/korwlik23/go-api-starter/internal/platform/mail"
 )
+
+// recoveryMailTimeout bounds the background send so a stuck mail server
+// cannot pile up goroutines.
+const recoveryMailTimeout = 30 * time.Second
 
 var ErrInvalidRecoveryRequest = errors.New("invalid recovery request dependencies")
 
@@ -37,6 +44,14 @@ type RequestRecoveryDependencies struct {
 	NewID      func() (string, error)
 	Now        func() time.Time
 	TTL        time.Duration
+	Sender     platformmail.Sender
+	// Origin is where the reset link points (the admin app that serves
+	// /identity/reset-password).
+	Origin string
+	Logger *slog.Logger
+	// Dispatch runs the email send. It defaults to a goroutine so the
+	// response time does not reveal whether the address has an account.
+	Dispatch func(func())
 }
 
 type RequestRecovery struct {
@@ -52,8 +67,13 @@ func NewRequestRecovery(
 		dependencies.Repository == nil ||
 		dependencies.NewID == nil ||
 		dependencies.Now == nil ||
-		dependencies.TTL <= 0 {
+		dependencies.TTL <= 0 ||
+		dependencies.Sender == nil ||
+		strings.TrimSpace(dependencies.Origin) == "" {
 		return nil, ErrInvalidRecoveryRequest
+	}
+	if dependencies.Dispatch == nil {
+		dependencies.Dispatch = func(send func()) { go send() }
 	}
 	return &RequestRecovery{dependencies: dependencies}, nil
 }
@@ -125,7 +145,29 @@ func (useCase *RequestRecovery) Execute(ctx context.Context, email string) error
 		ExpiresAt:  now.Add(useCase.dependencies.TTL),
 		CreatedAt:  now,
 	}
-	return useCase.dependencies.Repository.Issue(ctx, record, delivery)
+	if err := useCase.dependencies.Repository.Issue(ctx, record, delivery); err != nil {
+		return err
+	}
+	useCase.send(ctx, platformmail.Message{
+		To:      user.Email,
+		Subject: "Reset your password",
+		Text: "Reset your password: " + strings.TrimRight(useCase.dependencies.Origin, "/") +
+			"/identity/reset-password?token=" + url.QueryEscape(token.Raw) +
+			"\n\nIf you did not ask for this, ignore this email; your password stays the same.",
+	})
+	return nil
+}
+
+func (useCase *RequestRecovery) send(ctx context.Context, message platformmail.Message) {
+	detached := context.WithoutCancel(ctx)
+	useCase.dependencies.Dispatch(func() {
+		sendCtx, cancel := context.WithTimeout(detached, recoveryMailTimeout)
+		defer cancel()
+		if err := useCase.dependencies.Sender.Send(sendCtx, message); err != nil && useCase.dependencies.Logger != nil {
+			// The token is in the message; log only that the send failed.
+			useCase.dependencies.Logger.Error("identity password recovery email delivery failed")
+		}
+	})
 }
 
 func recoveryDeliveryAssociatedData(tokenID, userID string) []byte {

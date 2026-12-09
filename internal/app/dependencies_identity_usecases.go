@@ -135,6 +135,7 @@ func newIdentityUseCases(
 		Users: repositories.users, Tokens: security.recoveryTokens,
 		Delivery: security.recoveryDelivery, Repository: repositories.oneTime,
 		NewID: newRuntimeID, Now: time.Now, TTL: passwordRecoveryTTL,
+		Sender: mailSender, Origin: cfg.Origins.Admin.String(), Logger: logger,
 	})
 	if err != nil {
 		return identityUseCases{}, err
@@ -162,7 +163,7 @@ func newIdentityUseCases(
 		registration, err = authapp.NewRegistration(authapp.RegistrationDependencies{
 			Transactions: transactions, Repository: repositories.registration,
 			Activations: activationFactory, Sender: mailSender,
-			NewID: newRuntimeID, Now: time.Now, Origin: cfg.Origins.Public.String(), Logger: logger,
+			NewID: newRuntimeID, Now: time.Now, Origin: cfg.Origins.Admin.String(), Logger: logger,
 		})
 		if err != nil {
 			return identityUseCases{}, err
@@ -170,7 +171,7 @@ func newIdentityUseCases(
 		resendVerification, err = authapp.NewResendVerification(authapp.ResendVerificationDependencies{
 			Transactions: transactions, Repository: repositories.registration,
 			Activations: activationFactory, Sender: mailSender,
-			Now: time.Now, Origin: cfg.Origins.Public.String(), Logger: logger,
+			Now: time.Now, Origin: cfg.Origins.Admin.String(), Logger: logger,
 		})
 		if err != nil {
 			return identityUseCases{}, err

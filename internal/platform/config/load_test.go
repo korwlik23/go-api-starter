@@ -110,7 +110,7 @@ func TestA2(t *testing.T) {
 	require.Equal(t, "local", cfg.Media.StorageDriver)
 	require.Equal(t, "local", cfg.Mail.Driver)
 	require.Equal(t, "./var/mail", cfg.Mail.LocalRoot)
-	require.False(t, cfg.Identity.RegistrationEnabled)
+	require.True(t, cfg.Identity.RegistrationEnabled)
 	require.Equal(t, 120, cfg.RateLimits.Baseline.Capacity)
 	require.Equal(t, time.Minute, cfg.RateLimits.Baseline.Window)
 	require.False(t, cfg.Redis.Enabled)
@@ -128,7 +128,7 @@ func TestA2(t *testing.T) {
 	values["MAIL_SMTP_PASSWORD"] = "  smtp-password  "
 	values["MAIL_FROM"] = "Starter <no-reply@example.test>"
 	values["MAIL_TLS_MODE"] = "implicit"
-	values["IDENTITY_REGISTRATION_ENABLED"] = "true"
+	values["IDENTITY_REGISTRATION_ENABLED"] = "false"
 	values["MEDIA_STORAGE_DRIVER"] = "s3"
 	values["MEDIA_S3_ENDPOINT"] = "http://127.0.0.1:9000"
 	values["MEDIA_S3_REGION"] = "us-east-1"
@@ -155,7 +155,7 @@ func TestA2(t *testing.T) {
 	require.Equal(t, "  smtp-password  ", cfg.Mail.SMTP.Password)
 	require.Equal(t, "Starter <no-reply@example.test>", cfg.Mail.SMTP.From)
 	require.Equal(t, "implicit", cfg.Mail.SMTP.TLSMode)
-	require.True(t, cfg.Identity.RegistrationEnabled)
+	require.False(t, cfg.Identity.RegistrationEnabled)
 	require.Equal(t, "s3", cfg.Media.StorageDriver)
 	require.Equal(t, "http://127.0.0.1:9000", cfg.Media.S3.Endpoint)
 	require.Equal(t, "us-east-1", cfg.Media.S3.Region)

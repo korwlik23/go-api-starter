@@ -129,7 +129,7 @@ func buildIdentityRuntime(
 		Auditor:     authorizationAuditAdapter{appender: authorization.auditor},
 		Activations: useCases.activationFactory, PasswordResets: adminPasswordResetFactory,
 		Sender: mailSender, NewID: newRuntimeID, Now: time.Now,
-		Origin: cfg.Origins.Public.String(), Logger: logger,
+		Origin: cfg.Origins.Admin.String(), Logger: logger,
 	})
 	if err != nil {
 		return identityRuntime{}, err

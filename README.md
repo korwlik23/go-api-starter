@@ -87,7 +87,10 @@ password ผ่าน environment/secret manager เท่านั้น
 
 ## Registration and email verification
 
-Self-service registration is disabled unless `IDENTITY_REGISTRATION_ENABLED=true`.
+Self-service registration is on by default; set `IDENTITY_REGISTRATION_ENABLED=false` to turn it off.
+New accounts get no membership or role, so they see nothing until an administrator grants access.
+The sign-up, activation and password-reset screens live in the admin app, and the emailed links
+point at `ADMIN_ORIGIN` (`/identity/activate`, `/identity/reset-password`).
 Registration and verification-resend requests require an anonymous session and CSRF token,
 share the recovery rate limit, and return the same accepted response for known and unknown
 email addresses. Activation links verify the email and set the initial password in one
@@ -96,7 +99,7 @@ payloads are stored with the existing token-delivery records before the mail ada
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `IDENTITY_REGISTRATION_ENABLED` | `false` | Enables self-service registration and verification resend |
+| `IDENTITY_REGISTRATION_ENABLED` | `true` | Enables self-service registration and verification resend |
 
 ## Private media storage
 

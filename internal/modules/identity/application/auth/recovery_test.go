@@ -39,6 +39,7 @@ func TestRequestRecoveryIssuesHashOnlyTokenAndEncryptedDelivery(t *testing.T) {
 	}
 	repository := &oneTimeTokenIssuerSpy{}
 	useCase, err := NewRequestRecovery(RequestRecoveryDependencies{
+		Sender: &activationSenderStub{}, Origin: "https://admin.example.test", Dispatch: func(send func()) { send() },
 		Users:      users,
 		Tokens:     tokens,
 		Delivery:   encrypter,
@@ -105,6 +106,7 @@ func TestRequestRecoveryUsesGenericSuccessAndDummyHMACForUnknownOrDisabledUser(
 			}
 			repository := &oneTimeTokenIssuerSpy{}
 			useCase, err := NewRequestRecovery(RequestRecoveryDependencies{
+				Sender: &activationSenderStub{}, Origin: "https://admin.example.test", Dispatch: func(send func()) { send() },
 				Users: &recoveryUserReaderStub{
 					user: testCase.user,
 					err:  testCase.err,
@@ -136,6 +138,7 @@ func TestRequestRecoveryReturnsIssuanceFailureWithoutRawToken(t *testing.T) {
 	persistenceFailure := errors.New("delivery transaction failed")
 	repository := &oneTimeTokenIssuerSpy{err: persistenceFailure}
 	useCase, err := NewRequestRecovery(RequestRecoveryDependencies{
+		Sender: &activationSenderStub{}, Origin: "https://admin.example.test", Dispatch: func(send func()) { send() },
 		Users: &recoveryUserReaderStub{user: identitydomain.User{
 			ID:     "user-id",
 			Email:  "person@example.com",
@@ -236,4 +239,78 @@ func (spy *oneTimeTokenIssuerSpy) serialized() string {
 	return string(spy.token.TokenHash[:]) +
 		string(spy.delivery.Nonce) +
 		string(spy.delivery.Ciphertext)
+}
+
+func TestRequestRecoveryEmailsAResetLinkToActiveUsersOnly(t *testing.T) {
+	t.Parallel()
+
+	newUseCase := func(user identitydomain.User, userErr error, sender *activationSenderStub, sent *int) *RequestRecovery {
+		useCase, err := NewRequestRecovery(RequestRecoveryDependencies{
+			Users:      &recoveryUserReaderStub{user: user, err: userErr},
+			Tokens:     &recoveryTokenCodecStub{token: platformcrypto.BoundToken{Raw: "token-id.raw secret", Hash: [32]byte{0x42}}},
+			Delivery:   &recoveryDeliveryEncrypterStub{envelope: platformcrypto.Envelope{Nonce: []byte("n"), Ciphertext: []byte("c")}},
+			Repository: &oneTimeTokenIssuerSpy{},
+			NewID:      func() (string, error) { return "token-id", nil },
+			Now:        time.Now,
+			TTL:        30 * time.Minute,
+			Sender:     sender,
+			Origin:     "https://admin.example.test/",
+			Dispatch:   func(send func()) { *sent++; send() },
+		})
+		require.NoError(t, err)
+		return useCase
+	}
+
+	sender := &activationSenderStub{}
+	sent := 0
+	active := identitydomain.User{ID: "user-id", Email: "person@example.com", Status: identitydomain.UserStatusActive}
+	require.NoError(t, newUseCase(active, nil, sender, &sent).Execute(context.Background(), "Person@Example.com"))
+	require.Equal(t, 1, sent)
+	require.Equal(t, "person@example.com", sender.message.To)
+	require.Contains(t, sender.message.Text, "https://admin.example.test/identity/reset-password?token=token-id.raw+secret")
+
+	for name, testCase := range map[string]struct {
+		user identitydomain.User
+		err  error
+	}{
+		"unknown":  {err: ports.ErrUserNotFound},
+		"disabled": {user: identitydomain.User{ID: "u", Email: "off@example.com", Status: identitydomain.UserStatusDisabled}},
+	} {
+		silent := &activationSenderStub{}
+		dispatched := 0
+		require.NoError(t, newUseCase(testCase.user, testCase.err, silent, &dispatched).Execute(context.Background(), "x@example.com"), name)
+		require.Zero(t, dispatched, name)
+		require.Empty(t, silent.message.To, name)
+	}
+}
+
+func TestRequestRecoveryStillSucceedsWhenTheMailServerFails(t *testing.T) {
+	t.Parallel()
+
+	useCase, err := NewRequestRecovery(RequestRecoveryDependencies{
+		Users:      &recoveryUserReaderStub{user: identitydomain.User{ID: "user-id", Email: "person@example.com", Status: identitydomain.UserStatusActive}},
+		Tokens:     &recoveryTokenCodecStub{token: platformcrypto.BoundToken{Raw: "token-id.raw", Hash: [32]byte{0x42}}},
+		Delivery:   &recoveryDeliveryEncrypterStub{envelope: platformcrypto.Envelope{Nonce: []byte("n"), Ciphertext: []byte("c")}},
+		Repository: &oneTimeTokenIssuerSpy{},
+		NewID:      func() (string, error) { return "token-id", nil },
+		Now:        time.Now,
+		TTL:        30 * time.Minute,
+		Sender:     &activationSenderStub{err: errors.New("smtp down")},
+		Origin:     "https://admin.example.test",
+		Dispatch:   func(send func()) { send() },
+	})
+	require.NoError(t, err)
+
+	require.NoError(t, useCase.Execute(context.Background(), "person@example.com"))
+}
+
+func TestNewRequestRecoveryRequiresSenderAndOrigin(t *testing.T) {
+	t.Parallel()
+
+	_, err := NewRequestRecovery(RequestRecoveryDependencies{
+		Users: &recoveryUserReaderStub{}, Tokens: &recoveryTokenCodecStub{},
+		Delivery: &recoveryDeliveryEncrypterStub{}, Repository: &oneTimeTokenIssuerSpy{},
+		NewID: func() (string, error) { return "id", nil }, Now: time.Now, TTL: time.Minute,
+	})
+	require.ErrorIs(t, err, ErrInvalidRecoveryRequest)
 }

@@ -198,7 +198,7 @@ func Load(lookup LookupFunc) (Config, error) {
 		return Config{}, err
 	}
 	if cfg.Identity.RegistrationEnabled, err = defaultBoolValue(
-		lookup, "IDENTITY_REGISTRATION_ENABLED", false,
+		lookup, "IDENTITY_REGISTRATION_ENABLED", true,
 	); err != nil {
 		return Config{}, err
 	}
