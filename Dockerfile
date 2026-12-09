@@ -19,7 +19,9 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
 # rolling deploy และรัน migrate ผ่าน `--entrypoint sh` (deploy/infra-stack/README.md)
 FROM docker.io/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
-RUN apk add --no-cache ca-certificates tzdata \
+# apk upgrade: the digest pins the base, so pull Alpine security fixes released after it
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates tzdata \
     && addgroup -S -g 65532 app \
     && adduser -S -D -H -u 65532 -G app app \
     && install -d -o 65532 -g 65532 /app/var
