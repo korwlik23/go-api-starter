@@ -33,10 +33,10 @@ func newCreate(t *testing.T, repository *memoryRepository, auditor *recordingAud
 func TestCreateKeyReturnsTheTokenOnceAndStoresOnlyItsHash(t *testing.T) {
 	t.Parallel()
 	repository, auditor := newMemoryRepository(), &recordingAuditor{}
-	useCase := newCreate(t, repository, auditor, []string{"cms.pages.read.account", "cms.pages.manage.account"})
+	useCase := newCreate(t, repository, auditor, []string{"cms.pages.read.any", "cms.pages.manage.any"})
 
 	created, err := useCase.Execute(context.Background(), CreateKeyCommand{
-		AccountID: "account", ActorUserID: "owner", RequestID: "req", Name: " CI deploy ", Scopes: []string{"cms.pages.read.account"},
+		AccountID: "account", ActorUserID: "owner", RequestID: "req", Name: " CI deploy ", Scopes: []string{"cms.pages.read.any"},
 	})
 
 	require.NoError(t, err)
@@ -55,11 +55,11 @@ func TestCreateKeyReturnsTheTokenOnceAndStoresOnlyItsHash(t *testing.T) {
 func TestCreateKeyRefusesScopesTheCreatorDoesNotHold(t *testing.T) {
 	t.Parallel()
 	repository := newMemoryRepository()
-	useCase := newCreate(t, repository, &recordingAuditor{}, []string{"cms.pages.read.account"})
+	useCase := newCreate(t, repository, &recordingAuditor{}, []string{"cms.pages.read.any"})
 
 	_, err := useCase.Execute(context.Background(), CreateKeyCommand{
 		AccountID: "account", ActorUserID: "owner", Name: "x",
-		Scopes: []string{"cms.pages.read.account", "cms.pages.manage.account"},
+		Scopes: []string{"cms.pages.read.any", "cms.pages.manage.any"},
 	})
 
 	require.ErrorIs(t, err, ErrScopeNotGranted)
@@ -68,7 +68,7 @@ func TestCreateKeyRefusesScopesTheCreatorDoesNotHold(t *testing.T) {
 
 func TestCreateKeyRefusesIdentityAndPermissionScopesEvenIfHeld(t *testing.T) {
 	t.Parallel()
-	for _, scope := range []string{"identity.users.manage.system", "authorization.roles.manage.account", "accounts.members.manage.account", "api_keys.keys.manage.own"} {
+	for _, scope := range []string{"identity.users.manage.system", "authorization.roles.manage.any", "accounts.members.manage.any", "api_keys.keys.manage.own"} {
 		repository := newMemoryRepository()
 		useCase := newCreate(t, repository, &recordingAuditor{}, []string{scope})
 
@@ -83,9 +83,9 @@ func TestCreateKeyRetriesAPrefixCollision(t *testing.T) {
 	t.Parallel()
 	repository := newMemoryRepository()
 	repository.takenOnce["aaaaaaaa"] = true
-	useCase := newCreate(t, repository, &recordingAuditor{}, []string{"cms.pages.read.account"}, "aaaaaaaa", "bbbbbbbb")
+	useCase := newCreate(t, repository, &recordingAuditor{}, []string{"cms.pages.read.any"}, "aaaaaaaa", "bbbbbbbb")
 
-	created, err := useCase.Execute(context.Background(), CreateKeyCommand{AccountID: "a", ActorUserID: "o", Name: "x", Scopes: []string{"cms.pages.read.account"}})
+	created, err := useCase.Execute(context.Background(), CreateKeyCommand{AccountID: "a", ActorUserID: "o", Name: "x", Scopes: []string{"cms.pages.read.any"}})
 
 	require.NoError(t, err)
 	require.Equal(t, "bbbbbbbb", created.Key.Prefix)
@@ -97,12 +97,12 @@ func TestCreateKeyStoresNothingWhenTheAuditFails(t *testing.T) {
 	transactional := &rollbackTransactions{}
 	repository := newMemoryRepository()
 	useCase, err := NewCreateKey(CreateKeyDependencies{
-		Repository: repository, Transactions: transactional, Permissions: grantedStub{"cms.pages.read.account"},
+		Repository: repository, Transactions: transactional, Permissions: grantedStub{"cms.pages.read.any"},
 		Auditor: failing, Secrets: secretCodec(), NewID: sequence("k1"), Now: func() time.Time { return testNow },
 	})
 	require.NoError(t, err)
 
-	_, err = useCase.Execute(context.Background(), CreateKeyCommand{AccountID: "a", ActorUserID: "o", Name: "x", Scopes: []string{"cms.pages.read.account"}})
+	_, err = useCase.Execute(context.Background(), CreateKeyCommand{AccountID: "a", ActorUserID: "o", Name: "x", Scopes: []string{"cms.pages.read.any"}})
 
 	require.Error(t, err)
 	require.True(t, transactional.rolledBack)

@@ -27,7 +27,7 @@ func TestAuthenticateKeyAcceptsAValidTokenAndRecordsUse(t *testing.T) {
 	principal, err := newAuthenticate(t, repository, ownersStub{accountID: "account", active: true}, testNow).Execute(context.Background(), created.Token)
 
 	require.NoError(t, err)
-	require.Equal(t, Principal{KeyID: created.Key.ID, AccountID: "account", OwnerUserID: "owner", Scopes: []string{"cms.pages.read.account"}}, principal)
+	require.Equal(t, Principal{KeyID: created.Key.ID, AccountID: "account", OwnerUserID: "owner", Scopes: []string{"cms.pages.read.any"}}, principal)
 	require.Equal(t, []string{created.Key.ID}, repository.touched)
 }
 
@@ -64,8 +64,8 @@ func TestAuthenticateKeyRefusesAnExpiredKey(t *testing.T) {
 	t.Parallel()
 	repository := newMemoryRepository()
 	expires := testNow.Add(time.Hour)
-	created, err := newCreate(t, repository, &recordingAuditor{}, []string{"cms.pages.read.account"}).Execute(context.Background(), CreateKeyCommand{
-		AccountID: "account", ActorUserID: "owner", Name: "k", Scopes: []string{"cms.pages.read.account"}, ExpiresAt: &expires,
+	created, err := newCreate(t, repository, &recordingAuditor{}, []string{"cms.pages.read.any"}).Execute(context.Background(), CreateKeyCommand{
+		AccountID: "account", ActorUserID: "owner", Name: "k", Scopes: []string{"cms.pages.read.any"}, ExpiresAt: &expires,
 	})
 	require.NoError(t, err)
 

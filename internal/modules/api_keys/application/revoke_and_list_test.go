@@ -11,8 +11,8 @@ import (
 
 func seededKey(t *testing.T, repository *memoryRepository, owner string) CreatedKey {
 	t.Helper()
-	created, err := newCreate(t, repository, &recordingAuditor{}, []string{"cms.pages.read.account"}).Execute(context.Background(), CreateKeyCommand{
-		AccountID: "account", ActorUserID: owner, Name: "k", Scopes: []string{"cms.pages.read.account"},
+	created, err := newCreate(t, repository, &recordingAuditor{}, []string{"cms.pages.read.any"}).Execute(context.Background(), CreateKeyCommand{
+		AccountID: "account", ActorUserID: owner, Name: "k", Scopes: []string{"cms.pages.read.any"},
 	})
 	require.NoError(t, err)
 	return created
