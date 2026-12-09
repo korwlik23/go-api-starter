@@ -61,6 +61,11 @@ func RequirePermission(
 	}
 
 	return func(ctx *gin.Context) {
+		// A machine credential (API key) becomes the principal only on routes
+		// guarded by a permission; see platformmiddleware.WithPendingPrincipal.
+		if promoted, ok := platformmiddleware.PromotePendingPrincipal(ctx.Request.Context()); ok {
+			ctx.Request = ctx.Request.WithContext(promoted)
+		}
 		session, ok := platformmiddleware.SessionFromContext(
 			ctx.Request.Context(),
 		)

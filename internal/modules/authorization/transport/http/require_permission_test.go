@@ -162,3 +162,42 @@ func (stub permissionVersionReaderStub) CurrentAuthorizationVersion(
 ) (int64, error) {
 	return stub.version, nil
 }
+
+func TestRequirePermissionAcceptsAPendingMachinePrincipal(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	key, err := authorizationdomain.ParsePermissionKey("content.articles.read.any")
+	require.NoError(t, err)
+	evaluator := &permissionEvaluatorStub{allowed: true}
+	guard, err := RequirePermission(PermissionGuardDependencies{
+		Accounts:    accountResolverStub{resolved: accountsports.ResolvedAccount{Account: accountsdomain.Account{ID: "account-id"}}},
+		Permissions: evaluator,
+		Key:         key,
+	})
+	require.NoError(t, err)
+	router := gin.New()
+	router.Use(func(ctx *gin.Context) {
+		ctx.Request = ctx.Request.WithContext(platformmiddleware.WithPendingPrincipal(ctx.Request.Context(), "owner-id"))
+	})
+	router.GET("/guarded", guard, func(ctx *gin.Context) {
+		session, ok := platformmiddleware.SessionFromContext(ctx.Request.Context())
+		require.True(t, ok)
+		require.Equal(t, "owner-id", *session.UserID)
+		ctx.Status(nethttp.StatusNoContent)
+	})
+	router.GET("/unguarded", func(ctx *gin.Context) {
+		if _, ok := platformmiddleware.SessionFromContext(ctx.Request.Context()); ok {
+			ctx.Status(nethttp.StatusOK)
+			return
+		}
+		ctx.Status(nethttp.StatusUnauthorized)
+	})
+
+	guarded := httptest.NewRecorder()
+	router.ServeHTTP(guarded, httptest.NewRequest(nethttp.MethodGet, "/guarded", nil))
+	require.Equal(t, nethttp.StatusNoContent, guarded.Code)
+	require.Equal(t, "owner-id", evaluator.request.UserID)
+
+	unguarded := httptest.NewRecorder()
+	router.ServeHTTP(unguarded, httptest.NewRequest(nethttp.MethodGet, "/unguarded", nil))
+	require.Equal(t, nethttp.StatusUnauthorized, unguarded.Code)
+}

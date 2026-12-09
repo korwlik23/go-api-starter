@@ -7,6 +7,7 @@ import (
 
 	authorizationdomain "github.com/korwlik23/go-api-starter/internal/modules/authorization/domain"
 	"github.com/korwlik23/go-api-starter/internal/modules/authorization/ports"
+	"github.com/korwlik23/go-api-starter/internal/platform/principal"
 )
 
 var ErrInvalidPermissionEvaluation = errors.New(
@@ -48,6 +49,11 @@ func (evaluator *EvaluatePermission) Execute(
 	)
 	if err != nil || canonical != request.Permission {
 		return false, ErrInvalidPermissionEvaluation
+	}
+	// A restricted caller (an API key) never gets more than its scope,
+	// whatever its owner's roles allow.
+	if !principal.Allows(ctx, canonical.String()) {
+		return false, nil
 	}
 	grants, err := evaluator.grants.EffectiveGrants(
 		ctx,

@@ -300,3 +300,34 @@ func (reader *csrfSessionReader) FindByTokenHash(
 	reader.requestedHash = hash
 	return reader.session, reader.err
 }
+
+func TestCSRFBearerExemptionAppliesOnlyWhenEnabledAndWithoutSessionCookie(t *testing.T) {
+	sessionCodec, csrfCodec := csrfTestCodecs(t)
+	build := func(allowBearer bool) *gin.Engine {
+		gin.SetMode(gin.TestMode)
+		guard, err := NewCSRF(CSRFConfig{
+			TrustedOrigin: "https://admin.example.com", CookieName: "session",
+			Sessions: &csrfSessionReader{}, SessionTokens: sessionCodec, CSRFTokens: csrfCodec,
+			Now: csrfTestNow, AllowBearerWithoutSessionCookie: allowBearer,
+		})
+		require.NoError(t, err)
+		router := gin.New()
+		router.Use(guard)
+		router.POST("/mutation", func(ctx *gin.Context) { ctx.Status(nethttp.StatusNoContent) })
+		return router
+	}
+	send := func(router *gin.Engine, withCookie bool) int {
+		request := httptest.NewRequest(nethttp.MethodPost, "/mutation", nil)
+		request.Header.Set("Authorization", "Bearer ak_abcdefgh_secret")
+		if withCookie {
+			request.AddCookie(&nethttp.Cookie{Name: "session", Value: "session-token"})
+		}
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		return response.Code
+	}
+
+	require.Equal(t, nethttp.StatusForbidden, send(build(false), false), "off by default")
+	require.Equal(t, nethttp.StatusNoContent, send(build(true), false), "bearer without cookie skips CSRF")
+	require.Equal(t, nethttp.StatusForbidden, send(build(true), true), "a browser cookie always needs CSRF")
+}

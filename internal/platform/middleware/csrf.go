@@ -37,6 +37,12 @@ type CSRFConfig struct {
 	SessionTokens csrfTokenCodec
 	CSRFTokens    csrfTokenCodec
 	Now           func() time.Time
+	// AllowBearerWithoutSessionCookie lets requests that carry an
+	// Authorization: Bearer credential and no session cookie through without
+	// a CSRF token. Browsers never add such a header cross-site on their own,
+	// and the bearer is checked later by the permission guard. A request with
+	// a session cookie always needs the token.
+	AllowBearerWithoutSessionCookie bool
 }
 
 func NewCSRF(config CSRFConfig) (gin.HandlerFunc, error) {
@@ -52,6 +58,10 @@ func NewCSRF(config CSRFConfig) (gin.HandlerFunc, error) {
 
 	return func(ctx *gin.Context) {
 		if isSafeMethod(ctx.Request.Method) {
+			ctx.Next()
+			return
+		}
+		if config.AllowBearerWithoutSessionCookie && bearerWithoutSessionCookie(ctx.Request, config.CookieName) {
 			ctx.Next()
 			return
 		}
@@ -123,6 +133,14 @@ func hasTrustedRequestSource(request *nethttp.Request, trusted requestOrigin) bo
 		return false
 	}
 	return requestOrigin{scheme: referer.Scheme, host: referer.Host} == trusted
+}
+
+func bearerWithoutSessionCookie(request *nethttp.Request, cookieName string) bool {
+	if _, ok := BearerToken(request); !ok {
+		return false
+	}
+	_, err := request.Cookie(cookieName)
+	return err != nil
 }
 
 func isSafeMethod(method string) bool {

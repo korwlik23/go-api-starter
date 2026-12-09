@@ -6,6 +6,7 @@ import (
 
 	authorizationdomain "github.com/korwlik23/go-api-starter/internal/modules/authorization/domain"
 	"github.com/korwlik23/go-api-starter/internal/modules/authorization/ports"
+	"github.com/korwlik23/go-api-starter/internal/platform/principal"
 	"github.com/stretchr/testify/require"
 )
 
@@ -128,4 +129,34 @@ func (stub ownershipStub) OwnerWithinAccount(
 	string,
 ) (string, bool, error) {
 	return stub.ownerID, stub.found, stub.err
+}
+
+func TestEvaluatePermissionRefusesGrantsOutsideTheCallerRestriction(t *testing.T) {
+	readKey := mustPermissionKey(t, "content.articles.read.any")
+	deleteKey := mustPermissionKey(t, "content.articles.delete.any")
+	grants := []ports.EffectiveGrant{
+		{RoleID: "role", AccountID: "account-id", PermissionID: "p1", Key: readKey, Source: ports.GrantSourceAccountRole},
+		{RoleID: "role", AccountID: "account-id", PermissionID: "p2", Key: deleteKey, Source: ports.GrantSourceAccountRole},
+	}
+	evaluator := permissionEvaluatorForTest(t, grants, ownershipStub{})
+	// An API key scoped to reading only, owned by a user who may also delete.
+	ctx := principal.WithRestriction(context.Background(), []string{readKey.String()})
+
+	allowed, err := evaluator.Execute(ctx, PermissionRequest{UserID: "user-id", AccountID: "account-id", Permission: readKey})
+	require.NoError(t, err)
+	require.True(t, allowed)
+
+	allowed, err = evaluator.Execute(ctx, PermissionRequest{UserID: "user-id", AccountID: "account-id", Permission: deleteKey})
+	require.NoError(t, err)
+	require.False(t, allowed)
+}
+
+func TestEvaluatePermissionRestrictionNeverGrantsWhatTheUserLacks(t *testing.T) {
+	key := mustPermissionKey(t, "content.articles.read.any")
+	evaluator := permissionEvaluatorForTest(t, nil, ownershipStub{})
+	ctx := principal.WithRestriction(context.Background(), []string{key.String()})
+
+	allowed, err := evaluator.Execute(ctx, PermissionRequest{UserID: "user-id", AccountID: "account-id", Permission: key})
+	require.NoError(t, err)
+	require.False(t, allowed)
 }
