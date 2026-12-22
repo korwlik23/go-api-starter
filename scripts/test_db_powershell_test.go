@@ -48,6 +48,7 @@ func TestPowerShellRunnerSerializesDatabasePackages(t *testing.T) {
 }
 
 func TestPowerShellRunnerStopsDatabaseAfterFailedStart(t *testing.T) {
+	requireBatchShim(t)
 	powerShell := findPowerShell(t)
 	repositoryRoot := runnerSandbox(t)
 	fakeBin := t.TempDir()
@@ -77,6 +78,7 @@ exit /b 99
 }
 
 func TestPowerShellRunnerAlreadyStopsDatabaseAfterLaterFailure(t *testing.T) {
+	requireBatchShim(t)
 	powerShell := findPowerShell(t)
 	repositoryRoot := runnerSandbox(t)
 	fakeBin := t.TempDir()
@@ -107,6 +109,7 @@ exit /b 99
 }
 
 func TestPowerShellRunnerAwaitsPreExistingDatabase(t *testing.T) {
+	requireBatchShim(t)
 	powerShell := findPowerShell(t)
 	repositoryRoot := runnerSandbox(t)
 	fakeBin := t.TempDir()
@@ -157,6 +160,7 @@ func TestPowerShellRunnerRejectsWindowsPackageTraversal(t *testing.T) {
 }
 
 func TestPowerShellRunnerRejectsConcurrentProfile(t *testing.T) {
+	requireBatchShim(t)
 	powerShell := findPowerShell(t)
 	repositoryRoot := runnerSandbox(t)
 	fakeBin := t.TempDir()

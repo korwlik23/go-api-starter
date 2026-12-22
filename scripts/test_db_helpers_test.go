@@ -114,6 +114,16 @@ func findPowerShell(t *testing.T) string {
 	return ""
 }
 
+// requireBatchShim skips tests whose fake Docker is a .cmd file. PowerShell also
+// runs on Linux (GitHub runners ship pwsh), where the real docker would be used.
+func requireBatchShim(t *testing.T) {
+	t.Helper()
+
+	if runtime.GOOS != "windows" {
+		t.Skip("the fake docker.cmd only runs on Windows")
+	}
+}
+
 func findBash(t *testing.T) string {
 	t.Helper()
 
