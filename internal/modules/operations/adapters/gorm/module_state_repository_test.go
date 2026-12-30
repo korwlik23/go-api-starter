@@ -78,6 +78,12 @@ func TestModuleStateRepositoryReconcilesAtomically(t *testing.T) {
 		"navigation":      false,
 		"discoverability": false,
 	}
+	// Every module needs an explicit state; optional ones stay off here.
+	for _, manifest := range registry.Ordered() {
+		if _, listed := enabled[manifest.ID]; !listed {
+			enabled[manifest.ID] = false
+		}
+	}
 
 	first, err := reconciler.Execute(ctx, operationsapp.ReconcileRequest{
 		Registry: registry,
