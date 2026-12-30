@@ -152,10 +152,18 @@ func (repository *MembershipCommandRepository) UpdateMembershipStatus(ctx contex
 	}
 	// Membership state affects effective permissions. Bump the principal version and
 	// revoke every active session in the same transaction so stale cookies cannot be reused.
-	if err := db.WithContext(ctx).Table("users").Where("id = ?", record.UserID).UpdateColumn("authorization_version", gormdb.Expr("authorization_version + 1")).Error; err != nil {
-		return ports.MembershipView{}, fmt.Errorf("bump membership user version: %w", err)
+	encodedUserID, err := databaseid.Encode(repository.dialect, record.UserID.String())
+	if err != nil {
+		return ports.MembershipView{}, fmt.Errorf("encode membership user: %w", err)
 	}
-	if err := db.WithContext(ctx).Table("sessions").Where("user_id = ? AND revoked_at IS NULL", record.UserID).Update("revoked_at", now).Error; err != nil {
+	bumped := db.WithContext(ctx).Table("users").Where("id = ?", encodedUserID).UpdateColumn("authorization_version", gormdb.Expr("authorization_version + 1"))
+	if bumped.Error != nil {
+		return ports.MembershipView{}, fmt.Errorf("bump membership user version: %w", bumped.Error)
+	}
+	if bumped.RowsAffected != 1 {
+		return ports.MembershipView{}, ports.ErrMembershipConflict
+	}
+	if err := db.WithContext(ctx).Table("sessions").Where("user_id = ? AND revoked_at IS NULL", encodedUserID).Update("revoked_at", now).Error; err != nil {
 		return ports.MembershipView{}, fmt.Errorf("revoke membership sessions: %w", err)
 	}
 	record.Status = string(status)
