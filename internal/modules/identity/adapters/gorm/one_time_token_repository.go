@@ -16,7 +16,8 @@ var ErrInvalidOneTimeTokenRepository = errors.New(
 )
 
 type OneTimeTokenRepository struct {
-	db *gormdb.DB
+	db       *gormdb.DB
+	sessions SessionBinder
 }
 
 type passwordResetMetadataRecord struct {
@@ -34,11 +35,12 @@ func (passwordResetMetadataRecord) TableName() string {
 
 func NewOneTimeTokenRepository(
 	db *gormdb.DB,
+	sessions SessionBinder,
 ) (*OneTimeTokenRepository, error) {
-	if db == nil {
+	if db == nil || sessions == nil {
 		return nil, ErrInvalidOneTimeTokenRepository
 	}
-	return &OneTimeTokenRepository{db: db}, nil
+	return &OneTimeTokenRepository{db: db, sessions: sessions}, nil
 }
 
 func (repository *OneTimeTokenRepository) Issue(
@@ -262,10 +264,8 @@ func (repository *OneTimeTokenRepository) CompletePasswordReset(
 			return ports.ErrOneTimeTokenConflict
 		}
 
-		if revokeErr := tx.Model(&sessionRecord{}).
-			Where("user_id = ? AND revoked_at IS NULL", userID).
-			Update("revoked_at", command.Now).
-			Error; revokeErr != nil {
+		sessions := repository.sessions(tx)
+		if revokeErr := sessions.RevokeByUser(ctx, *command.Replacement.UserID, command.Now); revokeErr != nil {
 			return revokeErr
 		}
 		if revokeErr := tx.Model(&oneTimeTokenRecord{}).
@@ -280,7 +280,7 @@ func (repository *OneTimeTokenRepository) CompletePasswordReset(
 			Error; revokeErr != nil {
 			return revokeErr
 		}
-		return createSession(tx, command.Replacement)
+		return sessions.Create(ctx, command.Replacement)
 	})
 	if err != nil {
 		return fmt.Errorf("complete password reset: %w", err)

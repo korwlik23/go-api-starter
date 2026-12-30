@@ -93,23 +93,34 @@ func (repository *MembershipQueryRepository) ListMemberships(ctx context.Context
 	return ports.MembershipPage{Items: items, Page: page, PerPage: perPage, TotalItems: clampMembershipInt(total), TotalPages: membershipTotalPages(total, perPage)}, nil
 }
 
+// SessionRevoker ends the sessions of a user whose access changed.
+type SessionRevoker interface {
+	RevokeByUser(ctx context.Context, userID string, revokedAt time.Time) error
+}
+
+// SessionBinder returns the revoker to use inside a database transaction.
+type SessionBinder func(tx *gormdb.DB) SessionRevoker
+
 type MembershipCommandRepository struct {
 	connections database.ConnectionProvider
 	dialect     string
+	sessions    SessionBinder
 }
 
-func NewMembershipCommandRepository(db *gormdb.DB) (*MembershipCommandRepository, error) {
-	if db == nil || db.Dialector == nil {
+func NewMembershipCommandRepository(db *gormdb.DB, sessions SessionBinder) (*MembershipCommandRepository, error) {
+	if db == nil || sessions == nil || db.Dialector == nil {
 		return nil, ErrInvalidMembershipRepository
 	}
-	return &MembershipCommandRepository{connections: directMembershipConnection{db: db}, dialect: db.Dialector.Name()}, nil
+	return &MembershipCommandRepository{connections: directMembershipConnection{db: db}, dialect: db.Dialector.Name(), sessions: sessions}, nil
 }
 
-func NewTransactionalMembershipCommandRepository(connections database.ConnectionProvider, dialect string) (*MembershipCommandRepository, error) {
-	if connections == nil || (dialect != "postgres" && dialect != "mysql") {
+func NewTransactionalMembershipCommandRepository(
+	connections database.ConnectionProvider, dialect string, sessions SessionBinder,
+) (*MembershipCommandRepository, error) {
+	if connections == nil || sessions == nil || (dialect != "postgres" && dialect != "mysql") {
 		return nil, ErrInvalidMembershipRepository
 	}
-	return &MembershipCommandRepository{connections: connections, dialect: dialect}, nil
+	return &MembershipCommandRepository{connections: connections, dialect: dialect, sessions: sessions}, nil
 }
 
 func (repository *MembershipCommandRepository) UpdateMembershipStatus(ctx context.Context, accountID, membershipID string, expectedVersion int64, status accountsdomain.MembershipStatus, now time.Time) (ports.MembershipView, error) {
@@ -163,7 +174,7 @@ func (repository *MembershipCommandRepository) UpdateMembershipStatus(ctx contex
 	if bumped.RowsAffected != 1 {
 		return ports.MembershipView{}, ports.ErrMembershipConflict
 	}
-	if err := db.WithContext(ctx).Table("sessions").Where("user_id = ? AND revoked_at IS NULL", encodedUserID).Update("revoked_at", now).Error; err != nil {
+	if err := repository.sessions(db).RevokeByUser(ctx, record.UserID.String(), now); err != nil {
 		return ports.MembershipView{}, fmt.Errorf("revoke membership sessions: %w", err)
 	}
 	record.Status = string(status)

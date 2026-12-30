@@ -18,7 +18,8 @@ var (
 )
 
 type MFARepository struct {
-	db *gormdb.DB
+	db       *gormdb.DB
+	sessions SessionBinder
 }
 
 type mfaTOTPRecord struct {
@@ -52,11 +53,11 @@ func (mfaTOTPRecord) TableName() string {
 	return "mfa_totp_credentials"
 }
 
-func NewMFARepository(db *gormdb.DB) (*MFARepository, error) {
-	if db == nil {
+func NewMFARepository(db *gormdb.DB, sessions SessionBinder) (*MFARepository, error) {
+	if db == nil || sessions == nil {
 		return nil, ErrInvalidMFARepository
 	}
-	return &MFARepository{db: db}, nil
+	return &MFARepository{db: db, sessions: sessions}, nil
 }
 
 func (repository *MFARepository) SavePending(
@@ -342,20 +343,14 @@ func (repository *MFARepository) CompleteTOTP(
 			return ports.ErrMFACompletionConflict
 		}
 
-		result = tx.Model(&sessionRecord{}).
-			Where(
-				"token_hash = ? AND state = ? AND revoked_at IS NULL",
-				pendingHash[:],
-				string(identitydomain.SessionStateMFAPending),
-			).
-			Update("revoked_at", replacement.CreatedAt)
-		if result.Error != nil {
-			return result.Error
+		replaced, err := repository.sessions(tx).ReplacePending(ctx, pendingHash, replacement)
+		if err != nil {
+			return err
 		}
-		if result.RowsAffected != 1 {
+		if !replaced {
 			return ports.ErrMFACompletionConflict
 		}
-		return createSession(tx, replacement)
+		return nil
 	})
 	if err != nil {
 		return fmt.Errorf("complete TOTP verification: %w", err)
@@ -427,20 +422,14 @@ func (repository *MFARepository) CompleteRecoveryCode(
 		if result.RowsAffected != 1 {
 			return ports.ErrMFACompletionConflict
 		}
-		result = tx.Model(&sessionRecord{}).
-			Where(
-				"token_hash = ? AND state = ? AND revoked_at IS NULL",
-				pendingHash[:],
-				string(identitydomain.SessionStateMFAPending),
-			).
-			Update("revoked_at", replacement.CreatedAt)
-		if result.Error != nil {
-			return result.Error
+		replaced, err := repository.sessions(tx).ReplacePending(ctx, pendingHash, replacement)
+		if err != nil {
+			return err
 		}
-		if result.RowsAffected != 1 {
+		if !replaced {
 			return ports.ErrMFACompletionConflict
 		}
-		return createSession(tx, replacement)
+		return nil
 	})
 	if err != nil {
 		return fmt.Errorf("complete recovery code verification: %w", err)

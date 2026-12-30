@@ -58,7 +58,25 @@ func buildPublicRuntime(
 	if err := moduleProbe(ctx); err != nil {
 		return fail(err)
 	}
-	authorization, err := buildAuthorizationRuntime(db, moduleRepository)
+	level := slog.LevelInfo
+	if err := level.UnmarshalText([]byte(cfg.Log.Level)); err != nil {
+		return fail(fmt.Errorf("app: invalid log level"))
+	}
+	logger := telemetry.NewLogger(os.Stdout, telemetry.LoggerOptions{
+		Service: cfg.App.Name, Environment: string(cfg.App.Environment), Level: level,
+	})
+	redisClient, err := buildRedisClient(ctx, cfg.Redis, cfg.App.Name, logger)
+	if err != nil {
+		return fail(err)
+	}
+	if redisClient != nil {
+		closeDependencies = closeAll(redisClient.Close, sqlDB.Close)
+	}
+	sessions, err := buildSessionStorage(cfg.Session, db, redisClient)
+	if err != nil {
+		return fail(err)
+	}
+	authorization, err := buildAuthorizationRuntime(db, moduleRepository, sessions)
 	if err != nil {
 		return fail(err)
 	}
@@ -82,20 +100,6 @@ func buildPublicRuntime(
 	operationsJobs, err := buildOperationsJobsRuntime(authorization)
 	if err != nil {
 		return fail(err)
-	}
-	level := slog.LevelInfo
-	if err := level.UnmarshalText([]byte(cfg.Log.Level)); err != nil {
-		return fail(fmt.Errorf("app: invalid log level"))
-	}
-	logger := telemetry.NewLogger(os.Stdout, telemetry.LoggerOptions{
-		Service: cfg.App.Name, Environment: string(cfg.App.Environment), Level: level,
-	})
-	redisClient, err := buildRedisClient(ctx, cfg.Redis, cfg.App.Name, logger)
-	if err != nil {
-		return fail(err)
-	}
-	if redisClient != nil {
-		closeDependencies = closeAll(redisClient.Close, sqlDB.Close)
 	}
 	cacheStore, err := buildCacheStore(cfg.Cache, redisClient, logger)
 	if err != nil {
@@ -131,6 +135,7 @@ func buildPublicRuntime(
 		cfg,
 		trustedProxies,
 		rateLimits,
+		sessions,
 		logger,
 		mailSender,
 		authorization,
@@ -168,9 +173,10 @@ func buildPublicRuntime(
 		})
 	}
 	if redisClient != nil {
-		// The cache degrades to misses and rate limits to per-instance counting,
-		// so an outage must not stop traffic.
-		readinessProbes = append(readinessProbes, redisProbe(redisClient, false))
+		// Nobody can sign in while a Redis session store is down. The cache and
+		// rate limits keep working without Redis, so they do not stop traffic.
+		sessionsNeedRedis := cfg.Session.Store == redisSessionStore
+		readinessProbes = append(readinessProbes, redisProbe(redisClient, sessionsNeedRedis))
 	}
 	readiness := httpserver.NewReadinessGate(httpserver.Readiness{
 		Timeout: cfg.Database.ConnectTimeout,

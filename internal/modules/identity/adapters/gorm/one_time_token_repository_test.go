@@ -16,7 +16,7 @@ func TestOneTimeTokenRepositoryIssuesTokenAndEncryptedDeliveryAtomically(t *test
 	t.Parallel()
 
 	db, mock := sessionRepositoryDatabase(t)
-	repository, err := NewOneTimeTokenRepository(db)
+	repository, err := NewOneTimeTokenRepository(db, DatabaseSessions)
 	require.NoError(t, err)
 	now := time.Date(2026, time.July, 30, 8, 0, 0, 0, time.UTC)
 	token := identitydomain.OneTimeToken{
@@ -56,7 +56,7 @@ func TestOneTimeTokenRepositoryFindsPasswordResetMetadata(t *testing.T) {
 	t.Parallel()
 
 	db, mock := sessionRepositoryDatabase(t)
-	repository, err := NewOneTimeTokenRepository(db)
+	repository, err := NewOneTimeTokenRepository(db, DatabaseSessions)
 	require.NoError(t, err)
 	tokenID := "018f1f64-7b2a-7c10-8bf2-3c40d5f67585"
 	userID := "018f1f64-7b2a-7c10-8bf2-3c40d5f67586"
@@ -79,7 +79,7 @@ func TestOneTimeTokenRepositoryCompletesPasswordResetTransaction(t *testing.T) {
 	t.Parallel()
 
 	db, mock := sessionRepositoryDatabase(t)
-	repository, err := NewOneTimeTokenRepository(db)
+	repository, err := NewOneTimeTokenRepository(db, DatabaseSessions)
 	require.NoError(t, err)
 	now := time.Date(2026, time.July, 30, 8, 0, 0, 0, time.UTC)
 	userID := "018f1f64-7b2a-7c10-8bf2-3c40d5f67586"
@@ -131,7 +131,7 @@ func TestOneTimeTokenRepositoryRollsBackWhenTokenWasConsumed(t *testing.T) {
 	t.Parallel()
 
 	db, mock := sessionRepositoryDatabase(t)
-	repository, err := NewOneTimeTokenRepository(db)
+	repository, err := NewOneTimeTokenRepository(db, DatabaseSessions)
 	require.NoError(t, err)
 	now := time.Now()
 	userID := "018f1f64-7b2a-7c10-8bf2-3c40d5f67586"

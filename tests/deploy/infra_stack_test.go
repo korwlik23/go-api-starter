@@ -164,11 +164,12 @@ func TestInfraStackRedisIsOptInFromTheProjectEnv(t *testing.T) {
 	require.False(t, load().Redis.Enabled)
 
 	env["REDIS_ENABLED"], env["REDIS_PASSWORD"] = "true", randomHex(t)
-	env["CACHE_STORE"], env["RATE_LIMIT_STORE"] = "redis", "redis"
+	env["CACHE_STORE"], env["RATE_LIMIT_STORE"], env["SESSION_STORE"] = "redis", "redis", "redis"
 	cfg := load()
 	require.True(t, cfg.Redis.Enabled)
 	require.Equal(t, "redis", cfg.Cache.Store)
 	require.Equal(t, "redis", cfg.RateLimits.Store)
+	require.Equal(t, "redis", cfg.Session.Store)
 }
 
 func TestOnlyMigrateServiceHoldsDatabaseOwner(t *testing.T) {

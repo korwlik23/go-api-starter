@@ -171,20 +171,23 @@ func (repository *AdminUserQueryRepository) FindAdminUser(
 type AdminUserCommandRepository struct {
 	connections database.ConnectionProvider
 	dialect     string
+	sessions    SessionBinder
 }
 
-func NewAdminUserCommandRepository(db *gormdb.DB) (*AdminUserCommandRepository, error) {
-	if db == nil || db.Dialector == nil {
+func NewAdminUserCommandRepository(db *gormdb.DB, sessions SessionBinder) (*AdminUserCommandRepository, error) {
+	if db == nil || sessions == nil || db.Dialector == nil {
 		return nil, ErrInvalidAdminUserRepository
 	}
-	return &AdminUserCommandRepository{connections: directAdminUserConnection{db: db}, dialect: db.Dialector.Name()}, nil
+	return &AdminUserCommandRepository{connections: directAdminUserConnection{db: db}, dialect: db.Dialector.Name(), sessions: sessions}, nil
 }
 
-func NewTransactionalAdminUserCommandRepository(connections database.ConnectionProvider, dialect string) (*AdminUserCommandRepository, error) {
-	if connections == nil || (dialect != "postgres" && dialect != "mysql") {
+func NewTransactionalAdminUserCommandRepository(
+	connections database.ConnectionProvider, dialect string, sessions SessionBinder,
+) (*AdminUserCommandRepository, error) {
+	if connections == nil || sessions == nil || (dialect != "postgres" && dialect != "mysql") {
 		return nil, ErrInvalidAdminUserRepository
 	}
-	return &AdminUserCommandRepository{connections: connections, dialect: dialect}, nil
+	return &AdminUserCommandRepository{connections: connections, dialect: dialect, sessions: sessions}, nil
 }
 
 func (repository *AdminUserCommandRepository) UpdateUserStatus(
@@ -226,7 +229,7 @@ func (repository *AdminUserCommandRepository) UpdateUserStatus(
 	if result.RowsAffected != 1 {
 		return identitydomain.User{}, ports.ErrAdminUserConflict
 	}
-	if revokeErr := db.WithContext(ctx).Table("sessions").Where("user_id = ? AND revoked_at IS NULL", encodedID).Update("revoked_at", now).Error; revokeErr != nil {
+	if revokeErr := repository.sessions(db).RevokeByUser(ctx, current.ID.String(), now); revokeErr != nil {
 		return identitydomain.User{}, fmt.Errorf("revoke user sessions: %w", revokeErr)
 	}
 	current.Status = string(status)

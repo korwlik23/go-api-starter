@@ -16,7 +16,7 @@ import (
 func TestAdminUserCommandRepositoryUpdatesProfileAndStatusWithBothVersions(t *testing.T) {
 	db, mock := sessionRepositoryDatabase(t)
 	repository, err := NewTransactionalAdminUserCommandRepository(
-		adminLifecycleConnectionProvider{db: db}, "postgres",
+		adminLifecycleConnectionProvider{db: db}, "postgres", DatabaseSessions,
 	)
 	require.NoError(t, err)
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
@@ -51,7 +51,7 @@ func TestAdminUserCommandRepositoryUpdatesProfileAndStatusWithBothVersions(t *te
 func TestAdminUserCommandRepositoryIssuesResetTokenAndRevokesSessions(t *testing.T) {
 	db, mock := sessionRepositoryDatabase(t)
 	repository, err := NewTransactionalAdminUserCommandRepository(
-		adminLifecycleConnectionProvider{db: db}, "postgres",
+		adminLifecycleConnectionProvider{db: db}, "postgres", DatabaseSessions,
 	)
 	require.NoError(t, err)
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)

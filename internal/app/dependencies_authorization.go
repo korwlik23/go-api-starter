@@ -71,6 +71,7 @@ type authorizationRuntime struct {
 func buildAuthorizationRuntime(
 	db *gormdb.DB,
 	modules moduleProjectionReader,
+	sessions sessionStorage,
 ) (authorizationRuntime, error) {
 	accounts, err := accountsgorm.NewAccountRepository(db)
 	if err != nil {
@@ -188,6 +189,7 @@ func buildAuthorizationRuntime(
 	adminUserCommands, err := identitygorm.NewTransactionalAdminUserCommandRepository(
 		transactions,
 		db.Dialector.Name(),
+		sessions.bind,
 	)
 	if err != nil {
 		return authorizationRuntime{}, err
@@ -213,6 +215,7 @@ func buildAuthorizationRuntime(
 	membershipCommands, err := accountsgorm.NewTransactionalMembershipCommandRepository(
 		transactions,
 		db.Dialector.Name(),
+		sessions.bindRevoker,
 	)
 	if err != nil {
 		return authorizationRuntime{}, err

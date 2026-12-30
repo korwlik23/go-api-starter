@@ -50,12 +50,13 @@ func buildIdentityRuntime(
 	cfg config.Config,
 	trustedProxies config.TrustedProxySet,
 	limiting rateLimiting,
+	sessions sessionStorage,
 	logger *slog.Logger,
 	mailSender mail.Sender,
 	authorization authorizationRuntime,
 ) (identityRuntime, error) {
 	transactions := authorization.transactions
-	repositories, err := newIdentityRepositories(db, transactions)
+	repositories, err := newIdentityRepositories(db, transactions, sessions)
 	if err != nil {
 		return identityRuntime{}, err
 	}
@@ -111,7 +112,7 @@ func buildIdentityRuntime(
 		return identityRuntime{}, err
 	}
 	adminUserCommands, err := identitygorm.NewTransactionalAdminUserCommandRepository(
-		transactions, db.Dialector.Name(),
+		transactions, db.Dialector.Name(), sessions.bind,
 	)
 	if err != nil {
 		return identityRuntime{}, err

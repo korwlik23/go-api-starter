@@ -19,6 +19,15 @@ type SessionRepository struct {
 	db *gormdb.DB
 }
 
+// SessionBinder returns the session store to use inside a database
+// transaction. A store outside the database ignores the transaction.
+type SessionBinder func(tx *gormdb.DB) ports.SessionWriter
+
+// DatabaseSessions keeps session changes in the caller's transaction.
+func DatabaseSessions(tx *gormdb.DB) ports.SessionWriter {
+	return &SessionRepository{db: tx}
+}
+
 type sessionRecord struct {
 	ID                   databaseID  `gorm:"column:id"`
 	TokenHash            []byte      `gorm:"column:token_hash"`
@@ -249,6 +258,48 @@ func (repository *SessionRepository) Rotate(
 	return nil
 }
 
+// ReplacePending takes two statements, so it must run in a transaction.
+func (repository *SessionRepository) ReplacePending(
+	ctx context.Context,
+	pendingHash identitydomain.TokenHash,
+	replacement identitydomain.Session,
+) (bool, error) {
+	result := repository.db.WithContext(ctx).
+		Model(&sessionRecord{}).
+		Where(
+			"token_hash = ? AND state = ? AND revoked_at IS NULL",
+			pendingHash[:],
+			string(identitydomain.SessionStateMFAPending),
+		).
+		Update("revoked_at", replacement.CreatedAt)
+	if result.Error != nil {
+		return false, fmt.Errorf("replace pending session: %w", result.Error)
+	}
+	if result.RowsAffected != 1 {
+		return false, nil
+	}
+	return true, repository.Create(ctx, replacement)
+}
+
+func (repository *SessionRepository) RevokeByUser(
+	ctx context.Context,
+	userID string,
+	revokedAt time.Time,
+) error {
+	encodedUserID, err := encodeDatabaseID(repository.db.Dialector.Name(), userID)
+	if err != nil {
+		return fmt.Errorf("encode session user ID: %w", err)
+	}
+	if err := repository.db.WithContext(ctx).
+		Model(&sessionRecord{}).
+		Where("user_id = ? AND revoked_at IS NULL", encodedUserID).
+		Update("revoked_at", revokedAt).
+		Error; err != nil {
+		return fmt.Errorf("revoke user sessions: %w", err)
+	}
+	return nil
+}
+
 func (repository *SessionRepository) PurgeExpired(
 	ctx context.Context,
 	now time.Time,
@@ -300,6 +351,4 @@ func databaseIDStringPointer(value *databaseID) *string {
 	return &converted
 }
 
-var _ ports.SessionRepository = (*SessionRepository)(nil)
-var _ ports.SessionRotator = (*SessionRepository)(nil)
-var _ ports.SessionManagementRepository = (*SessionRepository)(nil)
+var _ ports.SessionStore = (*SessionRepository)(nil)

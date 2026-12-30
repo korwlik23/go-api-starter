@@ -95,8 +95,7 @@ func (repository *AdminUserCommandRepository) UpdateAdminUser(
 		if userUpdate.RowsAffected != 1 {
 			return identitydomain.User{}, identitydomain.Profile{}, ports.ErrAdminUserConflict
 		}
-		if err := db.WithContext(ctx).Table("sessions").
-			Where("user_id = ? AND revoked_at IS NULL", encodedID).Update("revoked_at", command.Now).Error; err != nil {
+		if err := repository.sessions(db).RevokeByUser(ctx, user.ID, command.Now); err != nil {
 			return identitydomain.User{}, identitydomain.Profile{}, fmt.Errorf("revoke admin user sessions: %w", err)
 		}
 		user.Status = command.Status
@@ -163,8 +162,7 @@ func (repository *AdminUserCommandRepository) IssueAdminPasswordReset(
 	if userUpdate.RowsAffected != 1 {
 		return ports.ErrAdminUserConflict
 	}
-	if err := db.WithContext(ctx).Table("sessions").
-		Where("user_id = ? AND revoked_at IS NULL", encodedUserID).Update("revoked_at", command.Now).Error; err != nil {
+	if err := repository.sessions(db).RevokeByUser(ctx, current.ID.String(), command.Now); err != nil {
 		return fmt.Errorf("revoke admin user sessions: %w", err)
 	}
 	return nil

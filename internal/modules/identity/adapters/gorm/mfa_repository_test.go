@@ -16,7 +16,7 @@ func TestMFARepositorySavesNewPendingEncryptedEnvelope(t *testing.T) {
 	t.Parallel()
 
 	db, mock := sessionRepositoryDatabase(t)
-	repository, err := NewMFARepository(db)
+	repository, err := NewMFARepository(db, DatabaseSessions)
 	require.NoError(t, err)
 	now := time.Date(2026, time.July, 30, 7, 0, 0, 0, time.UTC)
 	enrollment := identitydomain.MFAEnrollment{
@@ -45,7 +45,7 @@ func TestMFARepositoryRejectsActiveEnrollmentReplacement(t *testing.T) {
 	t.Parallel()
 
 	db, mock := sessionRepositoryDatabase(t)
-	repository, err := NewMFARepository(db)
+	repository, err := NewMFARepository(db, DatabaseSessions)
 	require.NoError(t, err)
 	now := time.Date(2026, time.July, 30, 7, 0, 0, 0, time.UTC)
 	mock.ExpectBegin()
@@ -79,7 +79,7 @@ func TestMFARepositoryLoadsActiveEnvelope(t *testing.T) {
 	t.Parallel()
 
 	db, mock := sessionRepositoryDatabase(t)
-	repository, err := NewMFARepository(db)
+	repository, err := NewMFARepository(db, DatabaseSessions)
 	require.NoError(t, err)
 	userID := "018f1f64-7b2a-7c10-8bf2-3c40d5f67586"
 	lastStep := int64(123)
@@ -114,7 +114,7 @@ func TestMFARepositoryConfirmsLivePendingEnrollmentAndRecoveryCodesAtomically(
 	t.Parallel()
 
 	db, mock := sessionRepositoryDatabase(t)
-	repository, err := NewMFARepository(db)
+	repository, err := NewMFARepository(db, DatabaseSessions)
 	require.NoError(t, err)
 	now := time.Date(2026, time.July, 30, 7, 0, 0, 0, time.UTC)
 	userID := "018f1f64-7b2a-7c10-8bf2-3c40d5f67586"
@@ -180,7 +180,7 @@ func TestMFARepositoryCompletesTOTPAndSessionRotationAtomically(t *testing.T) {
 	t.Parallel()
 
 	db, mock := sessionRepositoryDatabase(t)
-	repository, err := NewMFARepository(db)
+	repository, err := NewMFARepository(db, DatabaseSessions)
 	require.NoError(t, err)
 	now := time.Date(2026, time.July, 30, 7, 0, 0, 0, time.UTC)
 	userID := "018f1f64-7b2a-7c10-8bf2-3c40d5f67586"
@@ -229,7 +229,7 @@ func TestMFARepositoryConsumesRecoveryCodeAndRotatesSessionAtomically(
 	t.Parallel()
 
 	db, mock := sessionRepositoryDatabase(t)
-	repository, err := NewMFARepository(db)
+	repository, err := NewMFARepository(db, DatabaseSessions)
 	require.NoError(t, err)
 	now := time.Date(2026, time.July, 30, 7, 0, 0, 0, time.UTC)
 	userID := "018f1f64-7b2a-7c10-8bf2-3c40d5f67586"

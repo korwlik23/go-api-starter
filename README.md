@@ -165,11 +165,18 @@ Off by default. Set `MODULES_ENABLED=feature_flags` and run migrations to turn i
 
 Off by default; the API needs no Redis. `REDIS_ENABLED=true` opens one shared connection pool, and
 `CACHE_STORE=redis` keeps the public read-model cache there, so an invalidation on one instance reaches
-all of them. `RATE_LIMIT_STORE=redis` counts requests across all instances. Sessions stay in the database.
+all of them. `RATE_LIMIT_STORE=redis` counts requests across all instances. `SESSION_STORE=redis` keeps
+sessions there; the default is the database.
 
 - The API starts even when Redis is down and reconnects on its own. A failed check at startup is
   logged as `redis check failed at startup`, with `redis: unavailable` or `redis: authentication rejected`.
-- A Redis outage never fails a request or `/readyz`: the cache answers with misses and logs
+- With `SESSION_STORE=redis` an outage stops sign-in, fails requests that carry a session cookie, and
+  turns `/readyz` to 503. Losing the Redis data, or switching stores, only signs everyone out.
+- Disabling a user or changing a password still takes effect through `users.authorization_version` in
+  the database, whatever the session store.
+- Use one Redis server, not a cluster, with an eviction policy that spares keys without an expiry
+  (`noeviction` or `volatile-*`). Evicted sessions sign their user out.
+- Without Redis sessions, an outage never fails a request or `/readyz`: the cache answers with misses and logs
   `redis cache failed`. Entries that could not be invalidated expire within 90 seconds.
 - During an outage each instance limits requests on its own, retries Redis every 5 seconds and logs
   `redis rate limit unavailable` once, then `redis rate limit restored`.
@@ -185,6 +192,7 @@ all of them. `RATE_LIMIT_STORE=redis` counts requests across all instances. Sess
 | `REDIS_ADDRESS` | `127.0.0.1:6379` | `host:port` |
 | `REDIS_PASSWORD` | — | Password from environment; required outside development/test |
 | `REDIS_DATABASE` | `0` | Logical database number |
+| `SESSION_STORE` | `database` | `database` or `redis` (needs `REDIS_ENABLED=true`) |
 | `CACHE_STORE` | `memory` | `memory` (one instance) or `redis` (shared, needs `REDIS_ENABLED=true`) |
 | `RATE_LIMIT_STORE` | `memory` | `memory` (one instance) or `redis` (shared, needs `REDIS_ENABLED=true`) |
 

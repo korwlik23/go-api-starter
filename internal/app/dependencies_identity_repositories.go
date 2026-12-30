@@ -2,6 +2,7 @@ package app
 
 import (
 	identitygorm "github.com/korwlik23/go-api-starter/internal/modules/identity/adapters/gorm"
+	"github.com/korwlik23/go-api-starter/internal/modules/identity/ports"
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
 	gormdb "gorm.io/gorm"
 )
@@ -10,7 +11,7 @@ import (
 type identityRepositories struct {
 	users        *identitygorm.UserRepository
 	passwords    *identitygorm.PasswordRepository
-	sessions     *identitygorm.SessionRepository
+	sessions     ports.SessionStore
 	attempts     *identitygorm.AuthAttemptRepository
 	mfa          *identitygorm.MFARepository
 	oneTime      *identitygorm.OneTimeTokenRepository
@@ -21,6 +22,7 @@ type identityRepositories struct {
 func newIdentityRepositories(
 	db *gormdb.DB,
 	transactions database.ConnectionProvider,
+	sessions sessionStorage,
 ) (identityRepositories, error) {
 	users, err := identitygorm.NewUserRepository(db)
 	if err != nil {
@@ -30,19 +32,15 @@ func newIdentityRepositories(
 	if err != nil {
 		return identityRepositories{}, err
 	}
-	sessions, err := identitygorm.NewSessionRepository(db)
-	if err != nil {
-		return identityRepositories{}, err
-	}
 	attempts, err := identitygorm.NewAuthAttemptRepository(db)
 	if err != nil {
 		return identityRepositories{}, err
 	}
-	mfa, err := identitygorm.NewMFARepository(db)
+	mfa, err := identitygorm.NewMFARepository(db, sessions.bind)
 	if err != nil {
 		return identityRepositories{}, err
 	}
-	oneTime, err := identitygorm.NewOneTimeTokenRepository(db)
+	oneTime, err := identitygorm.NewOneTimeTokenRepository(db, sessions.bind)
 	if err != nil {
 		return identityRepositories{}, err
 	}
@@ -57,7 +55,7 @@ func newIdentityRepositories(
 		return identityRepositories{}, err
 	}
 	return identityRepositories{
-		users: users, passwords: passwords, sessions: sessions,
+		users: users, passwords: passwords, sessions: sessions.store,
 		attempts: attempts, mfa: mfa, oneTime: oneTime, profiles: profiles,
 		registration: registration,
 	}, nil

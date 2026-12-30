@@ -71,6 +71,9 @@ func Validate(cfg Config) error {
 	if err := validateRedisConfig(cfg.App.Environment, cfg.Redis); err != nil {
 		return err
 	}
+	if err := validateSessionStore(cfg.Session.Store, cfg.Redis); err != nil {
+		return err
+	}
 	if err := validateCacheConfig(cfg.Cache, cfg.Redis); err != nil {
 		return err
 	}
