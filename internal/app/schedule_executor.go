@@ -80,6 +80,11 @@ func (executor *schedulePublicationExecutor) Execute(
 		if result.Error != nil || result.RowsAffected != 1 || record.ContentID.String() == "" || record.LocaleID.String() == "" {
 			return ports.ErrScheduleNotFound
 		}
+		if publishingdomain.Status(record.Status) == publishingdomain.StatusPublished &&
+			record.Version == schedule.ExpectedVersion+1 {
+			// Already published: a worker stopped before it recorded the result.
+			return nil
+		}
 		if publishingdomain.Status(record.Status) != publishingdomain.StatusScheduled || record.Version != schedule.ExpectedVersion {
 			return ports.ErrScheduleConflict
 		}

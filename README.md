@@ -218,8 +218,8 @@ ids, paths, emails or addresses. `/livez` and `/readyz` are not counted.
 
 ## Background work and domain events
 
-Every API process also runs background work, every 5 seconds: it delivers domain events.
-No separate worker is needed, and several instances can run at the same time.
+Every API process also runs background work, every 5 seconds: it delivers domain events and publishes
+scheduled content. No separate worker is needed, and several instances can run at the same time.
 
 Modules announce changes through `internal/platform/events`. An event is stored in `outbox_events` in the
 transaction of the change, so it exists exactly when the change was committed.

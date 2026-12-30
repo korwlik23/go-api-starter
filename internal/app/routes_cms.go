@@ -8,6 +8,7 @@ import (
 	mediahttp "github.com/korwlik23/go-api-starter/internal/modules/media/transport/http"
 	navigationhttp "github.com/korwlik23/go-api-starter/internal/modules/navigation/transport/http"
 	publishinghttp "github.com/korwlik23/go-api-starter/internal/modules/publishing/transport/http"
+	"github.com/korwlik23/go-api-starter/internal/platform/jobs"
 )
 
 // cmsRouteRegistration is the runtime boundary for optional CMS modules. A
@@ -26,6 +27,7 @@ type cmsRouteRegistration struct {
 	settings       *discoverabilityhttp.SettingsHandler
 	audits         *discoverabilityhttp.AuditHandler
 	guards         cmsRouteGuards
+	scheduleJob    jobs.Job
 }
 
 type cmsRouteGuards struct {

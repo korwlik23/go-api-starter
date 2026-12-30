@@ -77,7 +77,7 @@ func (adapter cmsAuditAdapter) RecordRevisionChange(ctx context.Context, event r
 func (adapter cmsAuditAdapter) RecordScheduleChange(ctx context.Context, event schedulesapp.ScheduleAuditEvent) error {
 	return adapter.record(ctx, event.AccountID, event.ActorUserID, event.RequestID, event.Action, map[string]any{
 		"schedule_id": event.ScheduleID, "translation_id": event.TranslationID,
-		"state": event.State, "attempts": event.Attempts,
+		"state": string(event.State), "attempts": event.Attempts,
 	})
 }
 

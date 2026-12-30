@@ -167,6 +167,15 @@ func (repository *ScheduleRepository) Cancel(ctx context.Context, command ports.
 	return nil
 }
 
+// dueSchedules selects schedules to run now, including those whose worker
+// stopped before it finished.
+func dueSchedules(db *gormdb.DB, now time.Time) *gormdb.DB {
+	return db.Table("publication_schedules").Where(
+		"state IN ? AND publish_at <= ? AND (lease_until IS NULL OR lease_until < ?)",
+		[]publishingdomain.ScheduleState{publishingdomain.SchedulePending, publishingdomain.ScheduleLeased}, now, now,
+	)
+}
+
 func (repository *ScheduleRepository) ClaimDue(ctx context.Context, now, leaseUntil time.Time, limit int) ([]publishingdomain.PublicationSchedule, error) {
 	if limit < 1 || limit > 100 || now.IsZero() || leaseUntil.IsZero() {
 		return nil, ports.ErrInvalidScheduleRepository
@@ -176,9 +185,9 @@ func (repository *ScheduleRepository) ClaimDue(ctx context.Context, now, leaseUn
 		return nil, err
 	}
 	var records []scheduleRecord
-	if err := db.WithContext(ctx).Table("publication_schedules").Select(
+	if err := dueSchedules(db, now).Select(
 		"id, account_id, translation_id, publish_at, unpublish_at, expected_version, idempotency_key, state, lease_until, attempts, failure_reason",
-	).Where("state = ? AND publish_at <= ? AND (lease_until IS NULL OR lease_until < ?)", publishingdomain.SchedulePending, now, now).
+	).
 		Order("publish_at ASC, id ASC").Limit(limit).Find(&records).Error; err != nil {
 		return nil, fmt.Errorf("claim due schedules: %w", err)
 	}
@@ -188,9 +197,7 @@ func (repository *ScheduleRepository) ClaimDue(ctx context.Context, now, leaseUn
 		if encodeErr != nil {
 			return nil, ports.ErrInvalidScheduleRepository
 		}
-		result := db.Table("publication_schedules").Where(
-			"id = ? AND state = ? AND publish_at <= ? AND (lease_until IS NULL OR lease_until < ?)", id, publishingdomain.SchedulePending, now, now,
-		).Updates(map[string]any{"state": publishingdomain.ScheduleLeased, "lease_until": leaseUntil.UTC(), "attempts": gormdb.Expr("attempts + ?", 1), "updated_at": now.UTC()})
+		result := dueSchedules(db, now).Where("id = ?", id).Updates(map[string]any{"state": publishingdomain.ScheduleLeased, "lease_until": leaseUntil.UTC(), "attempts": gormdb.Expr("attempts + ?", 1), "updated_at": now.UTC()})
 		if result.Error != nil {
 			return nil, fmt.Errorf("lease publication schedule: %w", result.Error)
 		}

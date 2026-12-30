@@ -49,6 +49,7 @@ const (
 	defaultPreviewTTL       = 5 * time.Minute
 	defaultScheduleLease    = 2 * time.Minute
 	defaultScheduleAttempts = 5
+	schedulesPerRun         = 20
 )
 
 type workflowPermissionAuthorizer struct {
@@ -238,6 +239,7 @@ func buildCMSRuntime(
 		},
 		preview: previewHandler, menus: menuHandler, redirects: redirectHandler,
 		settings: settingsHandler, audits: auditHandler,
+		scheduleJob: schedulesapp.WorkerJob{Service: scheduleService, Limit: schedulesPerRun},
 	}
 	if mediaStorageConfigured(cfg.Media) {
 		mediaRegistration, mediaErr := buildMediaRegistration(cfg, transactions, auditor, publisher, authorization.accounts)

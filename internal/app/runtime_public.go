@@ -243,7 +243,7 @@ func buildPublicRuntime(
 		Address: cfg.HTTP.Address, ReadHeaderTimeout: cfg.HTTP.ReadHeaderTimeout,
 		ShutdownTimeout: cfg.HTTP.ShutdownTimeout,
 	}, router, readiness)
-	server, err = withBackgroundJobs(server, logger, dispatch)
+	server, err = withBackgroundJobs(server, logger, dispatch, cms.scheduleJob)
 	if err != nil {
 		return fail(err)
 	}
