@@ -350,6 +350,18 @@ type PublicContentKind string
 // PublicContentTranslationStatus defines model for PublicContent.TranslationStatus.
 type PublicContentTranslationStatus string
 
+// PublicFeatureFlag defines model for PublicFeatureFlag.
+type PublicFeatureFlag struct {
+	Enabled           bool   `json:"enabled"`
+	Key               string `json:"key"`
+	RolloutPercentage int    `json:"rollout_percentage"`
+}
+
+// PublicFeatureFlagListResponse defines model for PublicFeatureFlagListResponse.
+type PublicFeatureFlagListResponse struct {
+	Items []PublicFeatureFlag `json:"items"`
+}
+
 // PublicGEO defines model for PublicGEO.
 type PublicGEO struct {
 	Locality *string `json:"locality,omitempty"`
@@ -527,6 +539,9 @@ type ServerInterface interface {
 	// GetPublicContent Resolve one published content translation for the public site.
 	// (GET /public/content/{locale}/{path})
 	GetPublicContent(c *gin.Context, locale string, path string)
+	// GetPublicFeatureFlags Read the flags marked public.
+	// (GET /public/flags)
+	GetPublicFeatureFlags(c *gin.Context)
 	// GetPublicMenu Resolve one enabled public navigation menu for a locale.
 	// (GET /public/menus/{locale}/{location})
 	GetPublicMenu(c *gin.Context, locale string, location string)
@@ -688,6 +703,19 @@ func (siw *ServerInterfaceWrapper) GetPublicContent(c *gin.Context) {
 	}
 
 	siw.Handler.GetPublicContent(c, locale, path)
+}
+
+// GetPublicFeatureFlags operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicFeatureFlags(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetPublicFeatureFlags(c)
 }
 
 // GetPublicMenu operation middleware
@@ -867,6 +895,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/locales", wrapper.ListLocales)
 	router.GET(options.BaseURL+"/localization/catalog", wrapper.GetTranslationCatalog)
 	router.GET(options.BaseURL+"/public/content/:locale/:path", wrapper.GetPublicContent)
+	router.GET(options.BaseURL+"/public/flags", wrapper.GetPublicFeatureFlags)
 	router.GET(options.BaseURL+"/public/menus/:locale/:location", wrapper.GetPublicMenu)
 	router.GET(options.BaseURL+"/public/posts/:locale", wrapper.ListPublicPosts)
 	router.GET(options.BaseURL+"/public/posts/:locale/:slug", wrapper.GetPublicPost)
@@ -1359,6 +1388,101 @@ type GetPublicContent500JSONResponse struct {
 }
 
 func (response GetPublicContent500JSONResponse) VisitGetPublicContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicFeatureFlagsRequestObject struct {
+}
+
+type GetPublicFeatureFlagsResponseObject interface {
+	VisitGetPublicFeatureFlagsResponse(w http.ResponseWriter) error
+}
+
+type GetPublicFeatureFlags200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type GetPublicFeatureFlags200JSONResponse struct {
+	Body    PublicFeatureFlagListResponse
+	Headers GetPublicFeatureFlags200ResponseHeaders
+}
+
+func (response GetPublicFeatureFlags200JSONResponse) VisitGetPublicFeatureFlagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicFeatureFlags304ResponseHeaders struct {
+	ETag *string
+}
+
+type GetPublicFeatureFlags304Response struct {
+	Headers GetPublicFeatureFlags304ResponseHeaders
+}
+
+func (response GetPublicFeatureFlags304Response) VisitGetPublicFeatureFlagsResponse(w http.ResponseWriter) error {
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetPublicFeatureFlags404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetPublicFeatureFlags404JSONResponse) VisitGetPublicFeatureFlagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicFeatureFlags429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response GetPublicFeatureFlags429JSONResponse) VisitGetPublicFeatureFlagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicFeatureFlags500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response GetPublicFeatureFlags500JSONResponse) VisitGetPublicFeatureFlagsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -1914,6 +2038,9 @@ type StrictServerInterface interface {
 	// GetPublicContent Resolve one published content translation for the public site.
 	// (GET /public/content/{locale}/{path})
 	GetPublicContent(ctx context.Context, request GetPublicContentRequestObject) (GetPublicContentResponseObject, error)
+	// GetPublicFeatureFlags Read the flags marked public.
+	// (GET /public/flags)
+	GetPublicFeatureFlags(ctx context.Context, request GetPublicFeatureFlagsRequestObject) (GetPublicFeatureFlagsResponseObject, error)
 	// GetPublicMenu Resolve one enabled public navigation menu for a locale.
 	// (GET /public/menus/{locale}/{location})
 	GetPublicMenu(ctx context.Context, request GetPublicMenuRequestObject) (GetPublicMenuResponseObject, error)
@@ -2178,6 +2305,30 @@ func (sh *strictHandler) GetPublicContent(ctx *gin.Context, locale string, path 
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(GetPublicContentResponseObject); ok {
 		if err := validResponse.VisitGetPublicContentResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPublicFeatureFlags operation middleware
+func (sh *strictHandler) GetPublicFeatureFlags(ctx *gin.Context) {
+	var request GetPublicFeatureFlagsRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPublicFeatureFlags(ctx, request.(GetPublicFeatureFlagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublicFeatureFlags")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetPublicFeatureFlagsResponseObject); ok {
+		if err := validResponse.VisitGetPublicFeatureFlagsResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

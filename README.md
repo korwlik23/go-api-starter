@@ -122,6 +122,25 @@ curl -H "Authorization: Bearer ak_<prefix>_<secret>" https://api.example.com/api
 must already hold a permission to grant it, so on an install bootstrapped before this module existed
 nobody can grant them through the API yet. Fresh installs are unaffected.
 
+## Feature flags (optional module)
+
+Off by default. Set `MODULES_ENABLED=feature_flags` and run migrations to turn it on.
+
+| Route | Permission | Use |
+|---|---|---|
+| `/api/v1/feature-flags` | `feature_flags.flags.read.system`, `.manage.system` | manage flags |
+| `GET /api/v1/me/feature-flags` | `feature_flags.flags.evaluate.own` | every flag, already decided for the signed-in user |
+| `GET /api/v1/public/flags` | none | flags marked public, cacheable for 60 seconds |
+
+- A flag has an on/off switch and a rollout percentage. The same user always gets the same answer,
+  and raising the percentage only adds users.
+- Public flags are the same response for everyone, so the client decides a partial rollout itself:
+  first four bytes of SHA-256(`<key>:<subject>`), big-endian, modulo 100, on when below the percentage.
+  Test vectors: `internal/modules/feature_flags/domain/flag_test.go`.
+- Anyone can read the key, state and percentage of a public flag. Keep unreleased names non-public.
+- Updates must send `expected_version`; a stale one gets 409. Every change writes a `featureflags.flag.*` audit event.
+- The same existing-install limit as API keys applies: bootstrap grants the permissions only to new installs.
+
 ## Private media storage
 
 `MEDIA_STORAGE_DRIVER=local` ใช้ `MEDIA_STORAGE_ROOT` ตามค่าเริ่มต้น หากตั้งเป็น `s3`

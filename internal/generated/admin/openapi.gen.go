@@ -1757,9 +1757,48 @@ type ErrorEnvelope struct {
 	Error Problem `json:"error"`
 }
 
+// EvaluatedFeatureFlags defines model for EvaluatedFeatureFlags.
+type EvaluatedFeatureFlags struct {
+	Flags map[string]bool `json:"flags"`
+}
+
 // ExpectedVersionRequest defines model for ExpectedVersionRequest.
 type ExpectedVersionRequest struct {
 	ExpectedVersion int `json:"expected_version"`
+}
+
+// FeatureFlag defines model for FeatureFlag.
+type FeatureFlag struct {
+	Description       string    `json:"description"`
+	Enabled           bool      `json:"enabled"`
+	Key               string    `json:"key"`
+	Public            bool      `json:"public"`
+	RolloutPercentage int       `json:"rollout_percentage"`
+	UpdatedAt         time.Time `json:"updated_at"`
+	Version           int64     `json:"version"`
+}
+
+// FeatureFlagCreateRequest defines model for FeatureFlagCreateRequest.
+type FeatureFlagCreateRequest struct {
+	Description       string `json:"description"`
+	Enabled           bool   `json:"enabled"`
+	Key               string `json:"key"`
+	Public            bool   `json:"public"`
+	RolloutPercentage int    `json:"rollout_percentage"`
+}
+
+// FeatureFlagListResponse defines model for FeatureFlagListResponse.
+type FeatureFlagListResponse struct {
+	Items []FeatureFlag `json:"items"`
+}
+
+// FeatureFlagUpdateRequest defines model for FeatureFlagUpdateRequest.
+type FeatureFlagUpdateRequest struct {
+	Description       string `json:"description"`
+	Enabled           bool   `json:"enabled"`
+	ExpectedVersion   int64  `json:"expected_version"`
+	Public            bool   `json:"public"`
+	RolloutPercentage int    `json:"rollout_percentage"`
 }
 
 // FieldErrors defines model for FieldErrors.
@@ -2929,6 +2968,12 @@ type UpdateDiscoverabilityRedirectJSONRequestBody = RedirectUpdateRequest
 // UpdateDiscoverabilitySEOJSONRequestBody defines body for UpdateDiscoverabilitySEO for application/json ContentType.
 type UpdateDiscoverabilitySEOJSONRequestBody = SEOUpdateRequest
 
+// CreateFeatureFlagJSONRequestBody defines body for CreateFeatureFlag for application/json ContentType.
+type CreateFeatureFlagJSONRequestBody = FeatureFlagCreateRequest
+
+// UpdateFeatureFlagJSONRequestBody defines body for UpdateFeatureFlag for application/json ContentType.
+type UpdateFeatureFlagJSONRequestBody = FeatureFlagUpdateRequest
+
 // CreateLocaleJSONRequestBody defines body for CreateLocale for application/json ContentType.
 type CreateLocaleJSONRequestBody = LocaleCreateRequest
 
@@ -3587,6 +3632,50 @@ type ClientInterface interface {
 	// Corresponds with PATCH /discoverability/seo (the `UpdateDiscoverabilitySEO` operationId).
 	UpdateDiscoverabilitySEO(ctx context.Context, body UpdateDiscoverabilitySEOJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListFeatureFlags List every feature flag.
+	//
+	// Available only when MODULES_ENABLED includes feature_flags.
+	//
+	// Corresponds with GET /feature-flags (the `ListFeatureFlags` operationId).
+	ListFeatureFlags(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateFeatureFlagWithBody Create a feature flag.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /feature-flags (the `CreateFeatureFlag` operationId).
+	CreateFeatureFlagWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateFeatureFlag Create a feature flag.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /feature-flags (the `CreateFeatureFlag` operationId).
+	CreateFeatureFlag(ctx context.Context, body CreateFeatureFlagJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteFeatureFlag Delete a feature flag.
+	//
+	// Corresponds with DELETE /feature-flags/{flag_key} (the `DeleteFeatureFlag` operationId).
+	DeleteFeatureFlag(ctx context.Context, flagKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateFeatureFlagWithBody Replace the editable fields of a feature flag.
+	//
+	// The write is refused with 409 when expected_version is not the stored version.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /feature-flags/{flag_key} (the `UpdateFeatureFlag` operationId).
+	UpdateFeatureFlagWithBody(ctx context.Context, flagKey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateFeatureFlag Replace the editable fields of a feature flag.
+	//
+	// The write is refused with 409 when expected_version is not the stored version.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /feature-flags/{flag_key} (the `UpdateFeatureFlag` operationId).
+	UpdateFeatureFlag(ctx context.Context, flagKey string, body UpdateFeatureFlagJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListLocales List locales visible to public and administrative consumers.
 	//
 	// Corresponds with GET /locales (the `ListLocales` operationId).
@@ -3704,6 +3793,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /localization/catalog/import (the `ImportTranslationCatalog` operationId).
 	ImportTranslationCatalog(ctx context.Context, body ImportTranslationCatalogJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMyFeatureFlags Read every flag as decided for the signed-in user.
+	//
+	// Corresponds with GET /me/feature-flags (the `GetMyFeatureFlags` operationId).
+	GetMyFeatureFlags(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangeMyPasswordWithBody Change the authenticated user's password and invalidate existing sessions.
 	//
@@ -5147,6 +5241,110 @@ func (c *Client) UpdateDiscoverabilitySEO(ctx context.Context, body UpdateDiscov
 	return c.Client.Do(req)
 }
 
+// ListFeatureFlags List every feature flag.
+//
+// Available only when MODULES_ENABLED includes feature_flags.
+//
+// Corresponds with GET /feature-flags (the `ListFeatureFlags` operationId).
+func (c *Client) ListFeatureFlags(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListFeatureFlagsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateFeatureFlagWithBody Create a feature flag.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /feature-flags (the `CreateFeatureFlag` operationId).
+func (c *Client) CreateFeatureFlagWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateFeatureFlagRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateFeatureFlag Create a feature flag.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /feature-flags (the `CreateFeatureFlag` operationId).
+func (c *Client) CreateFeatureFlag(ctx context.Context, body CreateFeatureFlagJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateFeatureFlagRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteFeatureFlag Delete a feature flag.
+//
+// Corresponds with DELETE /feature-flags/{flag_key} (the `DeleteFeatureFlag` operationId).
+func (c *Client) DeleteFeatureFlag(ctx context.Context, flagKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteFeatureFlagRequest(c.Server, flagKey)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateFeatureFlagWithBody Replace the editable fields of a feature flag.
+//
+// The write is refused with 409 when expected_version is not the stored version.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /feature-flags/{flag_key} (the `UpdateFeatureFlag` operationId).
+func (c *Client) UpdateFeatureFlagWithBody(ctx context.Context, flagKey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateFeatureFlagRequestWithBody(c.Server, flagKey, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateFeatureFlag Replace the editable fields of a feature flag.
+//
+// The write is refused with 409 when expected_version is not the stored version.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /feature-flags/{flag_key} (the `UpdateFeatureFlag` operationId).
+func (c *Client) UpdateFeatureFlag(ctx context.Context, flagKey string, body UpdateFeatureFlagJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateFeatureFlagRequest(c.Server, flagKey, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListLocales List locales visible to public and administrative consumers.
 //
 // Corresponds with GET /locales (the `ListLocales` operationId).
@@ -5435,6 +5633,21 @@ func (c *Client) ImportTranslationCatalogWithBody(ctx context.Context, contentTy
 // Corresponds with POST /localization/catalog/import (the `ImportTranslationCatalog` operationId).
 func (c *Client) ImportTranslationCatalog(ctx context.Context, body ImportTranslationCatalogJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewImportTranslationCatalogRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMyFeatureFlags Read every flag as decided for the signed-in user.
+//
+// Corresponds with GET /me/feature-flags (the `GetMyFeatureFlags` operationId).
+func (c *Client) GetMyFeatureFlags(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyFeatureFlagsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -8455,6 +8668,154 @@ func NewUpdateDiscoverabilitySEORequestWithBody(server string, contentType strin
 	return req, nil
 }
 
+// NewListFeatureFlagsRequest constructs an http.Request for the ListFeatureFlags method
+func NewListFeatureFlagsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/feature-flags")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateFeatureFlagRequest calls the generic CreateFeatureFlag builder with application/json body
+func NewCreateFeatureFlagRequest(server string, body CreateFeatureFlagJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateFeatureFlagRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateFeatureFlagRequestWithBody constructs an http.Request for the CreateFeatureFlag method, with any body, and a specified content type
+func NewCreateFeatureFlagRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/feature-flags")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteFeatureFlagRequest constructs an http.Request for the DeleteFeatureFlag method
+func NewDeleteFeatureFlagRequest(server string, flagKey string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "flag_key", flagKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/feature-flags/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateFeatureFlagRequest calls the generic UpdateFeatureFlag builder with application/json body
+func NewUpdateFeatureFlagRequest(server string, flagKey string, body UpdateFeatureFlagJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateFeatureFlagRequestWithBody(server, flagKey, "application/json", bodyReader)
+}
+
+// NewUpdateFeatureFlagRequestWithBody constructs an http.Request for the UpdateFeatureFlag method, with any body, and a specified content type
+func NewUpdateFeatureFlagRequestWithBody(server string, flagKey string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "flag_key", flagKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/feature-flags/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListLocalesRequest constructs an http.Request for the ListLocales method
 func NewListLocalesRequest(server string) (*http.Request, error) {
 	var err error
@@ -8922,6 +9283,33 @@ func NewImportTranslationCatalogRequestWithBody(server string, contentType strin
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetMyFeatureFlagsRequest constructs an http.Request for the GetMyFeatureFlags method
+func NewGetMyFeatureFlagsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/me/feature-flags")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -11566,6 +11954,54 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /discoverability/seo (the `UpdateDiscoverabilitySEO` operationId).
 	UpdateDiscoverabilitySEOWithResponse(ctx context.Context, body UpdateDiscoverabilitySEOJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateDiscoverabilitySEOResponse, error)
 
+	// ListFeatureFlagsWithResponse List every feature flag.
+	//
+	// Available only when MODULES_ENABLED includes feature_flags.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /feature-flags (the `ListFeatureFlags` operationId).
+	ListFeatureFlagsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListFeatureFlagsResponse, error)
+
+	// CreateFeatureFlagWithBodyWithResponse Create a feature flag.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /feature-flags (the `CreateFeatureFlag` operationId).
+	CreateFeatureFlagWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFeatureFlagResponse, error)
+
+	// CreateFeatureFlagWithResponse Create a feature flag.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /feature-flags (the `CreateFeatureFlag` operationId).
+	CreateFeatureFlagWithResponse(ctx context.Context, body CreateFeatureFlagJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFeatureFlagResponse, error)
+
+	// DeleteFeatureFlagWithResponse Delete a feature flag.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /feature-flags/{flag_key} (the `DeleteFeatureFlag` operationId).
+	DeleteFeatureFlagWithResponse(ctx context.Context, flagKey string, reqEditors ...RequestEditorFn) (*DeleteFeatureFlagResponse, error)
+
+	// UpdateFeatureFlagWithBodyWithResponse Replace the editable fields of a feature flag.
+	//
+	// The write is refused with 409 when expected_version is not the stored version.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /feature-flags/{flag_key} (the `UpdateFeatureFlag` operationId).
+	UpdateFeatureFlagWithBodyWithResponse(ctx context.Context, flagKey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateFeatureFlagResponse, error)
+
+	// UpdateFeatureFlagWithResponse Replace the editable fields of a feature flag.
+	//
+	// The write is refused with 409 when expected_version is not the stored version.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /feature-flags/{flag_key} (the `UpdateFeatureFlag` operationId).
+	UpdateFeatureFlagWithResponse(ctx context.Context, flagKey string, body UpdateFeatureFlagJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateFeatureFlagResponse, error)
+
 	// ListLocalesWithResponse List locales visible to public and administrative consumers.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -11691,6 +12127,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /localization/catalog/import (the `ImportTranslationCatalog` operationId).
 	ImportTranslationCatalogWithResponse(ctx context.Context, body ImportTranslationCatalogJSONRequestBody, reqEditors ...RequestEditorFn) (*ImportTranslationCatalogResponse, error)
+
+	// GetMyFeatureFlagsWithResponse Read every flag as decided for the signed-in user.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/feature-flags (the `GetMyFeatureFlags` operationId).
+	GetMyFeatureFlagsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMyFeatureFlagsResponse, error)
 
 	// ChangeMyPasswordWithBodyWithResponse Change the authenticated user's password and invalidate existing sessions.
 	//
@@ -14813,6 +15256,261 @@ func (r UpdateDiscoverabilitySEOResponse) ContentType() string {
 	return ""
 }
 
+type ListFeatureFlagsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FeatureFlagListResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListFeatureFlagsResponse) GetJSON200() *FeatureFlagListResponse {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListFeatureFlagsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListFeatureFlagsResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ListFeatureFlagsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListFeatureFlagsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListFeatureFlagsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListFeatureFlagsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateFeatureFlagResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *FeatureFlag
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateFeatureFlagResponse) GetJSON201() *FeatureFlag {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateFeatureFlagResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateFeatureFlagResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateFeatureFlagResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateFeatureFlagResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateFeatureFlagResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateFeatureFlagResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateFeatureFlagResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateFeatureFlagResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteFeatureFlagResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteFeatureFlagResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteFeatureFlagResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteFeatureFlagResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteFeatureFlagResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteFeatureFlagResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteFeatureFlagResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteFeatureFlagResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateFeatureFlagResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FeatureFlag
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateFeatureFlagResponse) GetJSON200() *FeatureFlag {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateFeatureFlagResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateFeatureFlagResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateFeatureFlagResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateFeatureFlagResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r UpdateFeatureFlagResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateFeatureFlagResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateFeatureFlagResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateFeatureFlagResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateFeatureFlagResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListLocalesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -15454,6 +16152,61 @@ func (r ImportTranslationCatalogResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ImportTranslationCatalogResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMyFeatureFlagsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *EvaluatedFeatureFlags
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMyFeatureFlagsResponse) GetJSON200() *EvaluatedFeatureFlags {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMyFeatureFlagsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetMyFeatureFlagsResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyFeatureFlagsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyFeatureFlagsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyFeatureFlagsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyFeatureFlagsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -19451,6 +20204,90 @@ func (c *ClientWithResponses) UpdateDiscoverabilitySEOWithResponse(ctx context.C
 	return ParseUpdateDiscoverabilitySEOResponse(rsp)
 }
 
+// ListFeatureFlagsWithResponse List every feature flag.
+//
+// Available only when MODULES_ENABLED includes feature_flags.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /feature-flags (the `ListFeatureFlags` operationId).
+func (c *ClientWithResponses) ListFeatureFlagsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListFeatureFlagsResponse, error) {
+	rsp, err := c.ListFeatureFlags(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListFeatureFlagsResponse(rsp)
+}
+
+// CreateFeatureFlagWithBodyWithResponse Create a feature flag.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /feature-flags (the `CreateFeatureFlag` operationId).
+func (c *ClientWithResponses) CreateFeatureFlagWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFeatureFlagResponse, error) {
+	rsp, err := c.CreateFeatureFlagWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateFeatureFlagResponse(rsp)
+}
+
+// CreateFeatureFlagWithResponse Create a feature flag.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /feature-flags (the `CreateFeatureFlag` operationId).
+func (c *ClientWithResponses) CreateFeatureFlagWithResponse(ctx context.Context, body CreateFeatureFlagJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFeatureFlagResponse, error) {
+	rsp, err := c.CreateFeatureFlag(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateFeatureFlagResponse(rsp)
+}
+
+// DeleteFeatureFlagWithResponse Delete a feature flag.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /feature-flags/{flag_key} (the `DeleteFeatureFlag` operationId).
+func (c *ClientWithResponses) DeleteFeatureFlagWithResponse(ctx context.Context, flagKey string, reqEditors ...RequestEditorFn) (*DeleteFeatureFlagResponse, error) {
+	rsp, err := c.DeleteFeatureFlag(ctx, flagKey, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteFeatureFlagResponse(rsp)
+}
+
+// UpdateFeatureFlagWithBodyWithResponse Replace the editable fields of a feature flag.
+//
+// The write is refused with 409 when expected_version is not the stored version.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /feature-flags/{flag_key} (the `UpdateFeatureFlag` operationId).
+func (c *ClientWithResponses) UpdateFeatureFlagWithBodyWithResponse(ctx context.Context, flagKey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateFeatureFlagResponse, error) {
+	rsp, err := c.UpdateFeatureFlagWithBody(ctx, flagKey, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateFeatureFlagResponse(rsp)
+}
+
+// UpdateFeatureFlagWithResponse Replace the editable fields of a feature flag.
+//
+// The write is refused with 409 when expected_version is not the stored version.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /feature-flags/{flag_key} (the `UpdateFeatureFlag` operationId).
+func (c *ClientWithResponses) UpdateFeatureFlagWithResponse(ctx context.Context, flagKey string, body UpdateFeatureFlagJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateFeatureFlagResponse, error) {
+	rsp, err := c.UpdateFeatureFlag(ctx, flagKey, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateFeatureFlagResponse(rsp)
+}
+
 // ListLocalesWithResponse List locales visible to public and administrative consumers.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -19683,6 +20520,19 @@ func (c *ClientWithResponses) ImportTranslationCatalogWithResponse(ctx context.C
 		return nil, err
 	}
 	return ParseImportTranslationCatalogResponse(rsp)
+}
+
+// GetMyFeatureFlagsWithResponse Read every flag as decided for the signed-in user.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/feature-flags (the `GetMyFeatureFlags` operationId).
+func (c *ClientWithResponses) GetMyFeatureFlagsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMyFeatureFlagsResponse, error) {
+	rsp, err := c.GetMyFeatureFlags(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyFeatureFlagsResponse(rsp)
 }
 
 // ChangeMyPasswordWithBodyWithResponse Change the authenticated user's password and invalidate existing sessions.
@@ -22736,6 +23586,204 @@ func ParseUpdateDiscoverabilitySEOResponse(rsp *http.Response) (*UpdateDiscovera
 	return response, nil
 }
 
+// ParseListFeatureFlagsResponse parses an HTTP response from a ListFeatureFlagsWithResponse call
+func ParseListFeatureFlagsResponse(rsp *http.Response) (*ListFeatureFlagsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListFeatureFlagsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FeatureFlagListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateFeatureFlagResponse parses an HTTP response from a CreateFeatureFlagWithResponse call
+func ParseCreateFeatureFlagResponse(rsp *http.Response) (*CreateFeatureFlagResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateFeatureFlagResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest FeatureFlag
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteFeatureFlagResponse parses an HTTP response from a DeleteFeatureFlagWithResponse call
+func ParseDeleteFeatureFlagResponse(rsp *http.Response) (*DeleteFeatureFlagResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteFeatureFlagResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateFeatureFlagResponse parses an HTTP response from a UpdateFeatureFlagWithResponse call
+func ParseUpdateFeatureFlagResponse(rsp *http.Response) (*UpdateFeatureFlagResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateFeatureFlagResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FeatureFlag
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListLocalesResponse parses an HTTP response from a ListLocalesWithResponse call
 func ParseListLocalesResponse(rsp *http.Response) (*ListLocalesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -23212,6 +24260,46 @@ func ParseImportTranslationCatalogResponse(rsp *http.Response) (*ImportTranslati
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyFeatureFlagsResponse parses an HTTP response from a GetMyFeatureFlagsWithResponse call
+func ParseGetMyFeatureFlagsResponse(rsp *http.Response) (*GetMyFeatureFlagsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyFeatureFlagsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EvaluatedFeatureFlags
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	}
 

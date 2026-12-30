@@ -104,6 +104,14 @@ paths:
     $ref: ./modules/api_keys/api-keys.yaml#/paths/~1api-keys
   /api-keys/{key_id}:
     $ref: ./modules/api_keys/api-keys.yaml#/paths/~1api-keys~1{key_id}
+  /feature-flags:
+    $ref: ./modules/feature_flags/feature-flags.yaml#/paths/~1feature-flags
+  /feature-flags/{flag_key}:
+    $ref: ./modules/feature_flags/feature-flags.yaml#/paths/~1feature-flags~1{flag_key}
+  /me/feature-flags:
+    $ref: ./modules/feature_flags/feature-flags.yaml#/paths/~1me~1feature-flags
+  /public/flags:
+    $ref: ./modules/feature_flags/feature-flags.yaml#/paths/~1public~1flags
   /notifications:
     $ref: ./modules/notifications/notifications.yaml#/paths/~1notifications
   /notifications/{notification_id}/read:

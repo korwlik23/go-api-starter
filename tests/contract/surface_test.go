@@ -63,17 +63,18 @@ func TestOpenAPISurfaceIsolation(t *testing.T) {
 		"changeMyPassword", "getMyProfile", "updateMyProfile",
 		"listGlobalSettings", "updateGlobalSetting",
 		"listAPIKeys", "createAPIKey", "revokeAPIKey",
+		"listFeatureFlags", "createFeatureFlag", "updateFeatureFlag", "deleteFeatureFlag", "getMyFeatureFlags",
 		"listNotifications", "markNotificationRead", "markAllNotificationsRead",
 		"listOperationJobs", "enqueueOperationJob", "retryOperationJob",
 		"exportTranslationCatalog", "importTranslationCatalog",
 	}, surfaces["admin"])
 	require.ElementsMatch(t, []string{
-		"exchangePublicPreview", "getPublicContent", "getPublicMenu", "getPublicPost", "getPublicSiteSettings",
+		"exchangePublicPreview", "getPublicContent", "getPublicMenu", "getPublicPost", "getPublicFeatureFlags", "getPublicSiteSettings",
 		"getTranslationCatalog", "listLocales", "listPublicPosts",
 	}, surfaces["public"])
 	require.ElementsMatch(t, []string{
 		"activateIdentityUser", "exchangePublicPreview", "getLiveness", "getPublicContent", "getPublicMenu",
-		"getPublicPost", "getPublicSiteSettings", "getReadiness", "getTranslationCatalog", "listLocales",
+		"getPublicPost", "getPublicFeatureFlags", "getPublicSiteSettings", "getReadiness", "getTranslationCatalog", "listLocales",
 		"listPublicPosts", "registerIdentityUser", "resendIdentityVerification",
 	}, surfaces["site-server"])
 }
@@ -103,17 +104,18 @@ func TestGeneratedSurfaceBundlesContainOnlyTheirOperations(t *testing.T) {
 			"changeMyPassword", "getMyProfile", "updateMyProfile",
 			"listGlobalSettings", "updateGlobalSetting",
 			"listAPIKeys", "createAPIKey", "revokeAPIKey",
+			"listFeatureFlags", "createFeatureFlag", "updateFeatureFlag", "deleteFeatureFlag", "getMyFeatureFlags",
 			"listNotifications", "markNotificationRead", "markAllNotificationsRead",
 			"listOperationJobs", "enqueueOperationJob", "retryOperationJob",
 			"exportTranslationCatalog", "importTranslationCatalog",
 		},
 		"public": {
-			"exchangePublicPreview", "getPublicContent", "getPublicMenu", "getPublicPost", "getPublicSiteSettings",
+			"exchangePublicPreview", "getPublicContent", "getPublicMenu", "getPublicPost", "getPublicFeatureFlags", "getPublicSiteSettings",
 			"getTranslationCatalog", "listLocales", "listPublicPosts",
 		},
 		"site-server": {
 			"activateIdentityUser", "exchangePublicPreview", "getLiveness", "getPublicContent", "getPublicMenu",
-			"getPublicPost", "getPublicSiteSettings", "getReadiness", "getTranslationCatalog", "listLocales",
+			"getPublicPost", "getPublicFeatureFlags", "getPublicSiteSettings", "getReadiness", "getTranslationCatalog", "listLocales",
 			"listPublicPosts", "registerIdentityUser", "resendIdentityVerification",
 		},
 	}

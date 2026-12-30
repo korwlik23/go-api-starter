@@ -278,6 +278,18 @@ type PublicContentKind string
 // PublicContentTranslationStatus defines model for PublicContent.TranslationStatus.
 type PublicContentTranslationStatus string
 
+// PublicFeatureFlag defines model for PublicFeatureFlag.
+type PublicFeatureFlag struct {
+	Enabled           bool   `json:"enabled"`
+	Key               string `json:"key"`
+	RolloutPercentage int    `json:"rollout_percentage"`
+}
+
+// PublicFeatureFlagListResponse defines model for PublicFeatureFlagListResponse.
+type PublicFeatureFlagListResponse struct {
+	Items []PublicFeatureFlag `json:"items"`
+}
+
 // PublicGEO defines model for PublicGEO.
 type PublicGEO struct {
 	Locality *string `json:"locality,omitempty"`
@@ -471,6 +483,13 @@ type ClientInterface interface {
 	// Corresponds with GET /public/content/{locale}/{path} (the `GetPublicContent` operationId).
 	GetPublicContent(ctx context.Context, locale string, path string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetPublicFeatureFlags Read the flags marked public.
+	//
+	// The response is the same for every visitor so it can be cached. For a partial rollout the client decides per subject: take the first four bytes of SHA-256("<key>:<subject>") as a big-endian integer, modulo 100; the flag is on when that is below rollout_percentage.
+	//
+	// Corresponds with GET /public/flags (the `GetPublicFeatureFlags` operationId).
+	GetPublicFeatureFlags(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetPublicMenu Resolve one enabled public navigation menu for a locale.
 	//
 	// Corresponds with GET /public/menus/{locale}/{location} (the `GetPublicMenu` operationId).
@@ -541,6 +560,23 @@ func (c *Client) GetTranslationCatalog(ctx context.Context, params *GetTranslati
 // Corresponds with GET /public/content/{locale}/{path} (the `GetPublicContent` operationId).
 func (c *Client) GetPublicContent(ctx context.Context, locale string, path string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPublicContentRequest(c.Server, locale, path)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPublicFeatureFlags Read the flags marked public.
+//
+// The response is the same for every visitor so it can be cached. For a partial rollout the client decides per subject: take the first four bytes of SHA-256("<key>:<subject>") as a big-endian integer, modulo 100; the flag is on when that is below rollout_percentage.
+//
+// Corresponds with GET /public/flags (the `GetPublicFeatureFlags` operationId).
+func (c *Client) GetPublicFeatureFlags(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPublicFeatureFlagsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -754,6 +790,33 @@ func NewGetPublicContentRequest(server string, locale string, path string) (*htt
 	}
 
 	operationPath := fmt.Sprintf("/public/content/%s/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPublicFeatureFlagsRequest constructs an http.Request for the GetPublicFeatureFlags method
+func NewGetPublicFeatureFlagsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/public/flags")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -1046,6 +1109,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /public/content/{locale}/{path} (the `GetPublicContent` operationId).
 	GetPublicContentWithResponse(ctx context.Context, locale string, path string, reqEditors ...RequestEditorFn) (*GetPublicContentResponse, error)
 
+	// GetPublicFeatureFlagsWithResponse Read the flags marked public.
+	//
+	// The response is the same for every visitor so it can be cached. For a partial rollout the client decides per subject: take the first four bytes of SHA-256("<key>:<subject>") as a big-endian integer, modulo 100; the flag is on when that is below rollout_percentage.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /public/flags (the `GetPublicFeatureFlags` operationId).
+	GetPublicFeatureFlagsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPublicFeatureFlagsResponse, error)
+
 	// GetPublicMenuWithResponse Resolve one enabled public navigation menu for a locale.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -1263,6 +1335,83 @@ func (r GetPublicContentResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetPublicContentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetPublicFeatureFlagsResponse200Headers the declared response headers of an HTTP 200 response for GetPublicFeatureFlags
+type GetPublicFeatureFlagsResponse200Headers struct {
+	CacheControl *string
+	ETag         *string
+}
+
+// GetPublicFeatureFlagsResponse304Headers the declared response headers of an HTTP 304 response for GetPublicFeatureFlags
+type GetPublicFeatureFlagsResponse304Headers struct {
+	ETag *string
+}
+
+type GetPublicFeatureFlagsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PublicFeatureFlagListResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetPublicFeatureFlagsResponse200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *GetPublicFeatureFlagsResponse304Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPublicFeatureFlagsResponse) GetJSON200() *PublicFeatureFlagListResponse {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetPublicFeatureFlagsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetPublicFeatureFlagsResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetPublicFeatureFlagsResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPublicFeatureFlagsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPublicFeatureFlagsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPublicFeatureFlagsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPublicFeatureFlagsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -1686,6 +1835,21 @@ func (c *ClientWithResponses) GetPublicContentWithResponse(ctx context.Context, 
 	return ParseGetPublicContentResponse(rsp)
 }
 
+// GetPublicFeatureFlagsWithResponse Read the flags marked public.
+//
+// The response is the same for every visitor so it can be cached. For a partial rollout the client decides per subject: take the first four bytes of SHA-256("<key>:<subject>") as a big-endian integer, modulo 100; the flag is on when that is below rollout_percentage.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /public/flags (the `GetPublicFeatureFlags` operationId).
+func (c *ClientWithResponses) GetPublicFeatureFlagsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPublicFeatureFlagsResponse, error) {
+	rsp, err := c.GetPublicFeatureFlags(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPublicFeatureFlagsResponse(rsp)
+}
+
 // GetPublicMenuWithResponse Resolve one enabled public navigation menu for a locale.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -1904,6 +2068,86 @@ func ParseGetPublicContentResponse(rsp *http.Response) (*GetPublicContentRespons
 		response.Headers200 = &headers
 	case rsp.StatusCode == 304:
 		var headers GetPublicContentResponse304Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers304 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetPublicFeatureFlagsResponse parses an HTTP response from a GetPublicFeatureFlagsWithResponse call
+func ParseGetPublicFeatureFlagsResponse(rsp *http.Response) (*GetPublicFeatureFlagsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPublicFeatureFlagsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PublicFeatureFlagListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetPublicFeatureFlagsResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers GetPublicFeatureFlagsResponse304Headers
 		if values := rsp.Header.Values("ETag"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

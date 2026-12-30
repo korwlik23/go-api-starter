@@ -1,0 +1,166 @@
+paths:
+  /feature-flags:
+    get:
+      tags: [Feature flags]
+      summary: List every feature flag.
+      description: Available only when MODULES_ENABLED includes feature_flags.
+      operationId: listFeatureFlags
+      x-surfaces: [admin]
+      x-required-permission: feature_flags.flags.read.system
+      security: [{SessionCookie: []}]
+      responses:
+        '200':
+          description: All flags ordered by key.
+          content: {application/json: {schema: {$ref: '#/components/schemas/FeatureFlagListResponse'}}}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+    post:
+      tags: [Feature flags]
+      summary: Create a feature flag.
+      operationId: createFeatureFlag
+      x-surfaces: [admin]
+      x-required-permission: feature_flags.flags.manage.system
+      security: [{SessionCookie: [], CSRFToken: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FeatureFlagCreateRequest'}}}
+      responses:
+        '201':
+          description: The created flag at version 1.
+          content: {application/json: {schema: {$ref: '#/components/schemas/FeatureFlag'}}}
+        '400': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '409': {$ref: ../../common/errors.yaml#/components/responses/Conflict}
+  /feature-flags/{flag_key}:
+    parameters:
+      - name: flag_key
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 64}
+    put:
+      tags: [Feature flags]
+      summary: Replace the editable fields of a feature flag.
+      description: The write is refused with 409 when expected_version is not the stored version.
+      operationId: updateFeatureFlag
+      x-surfaces: [admin]
+      x-required-permission: feature_flags.flags.manage.system
+      security: [{SessionCookie: [], CSRFToken: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FeatureFlagUpdateRequest'}}}
+      responses:
+        '200':
+          description: The updated flag.
+          content: {application/json: {schema: {$ref: '#/components/schemas/FeatureFlag'}}}
+        '400': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+        '409': {$ref: ../../common/errors.yaml#/components/responses/Conflict}
+    delete:
+      tags: [Feature flags]
+      summary: Delete a feature flag.
+      operationId: deleteFeatureFlag
+      x-surfaces: [admin]
+      x-required-permission: feature_flags.flags.manage.system
+      security: [{SessionCookie: [], CSRFToken: []}]
+      responses:
+        '204': {description: The flag was deleted.}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+  /me/feature-flags:
+    get:
+      tags: [Feature flags]
+      summary: Read every flag as decided for the signed-in user.
+      operationId: getMyFeatureFlags
+      x-surfaces: [admin]
+      x-required-permission: feature_flags.flags.evaluate.own
+      security: [{SessionCookie: []}]
+      responses:
+        '200':
+          description: Flag keys mapped to on or off for this user.
+          content: {application/json: {schema: {$ref: '#/components/schemas/EvaluatedFeatureFlags'}}}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+  /public/flags:
+    get:
+      tags: [Feature flags]
+      summary: Read the flags marked public.
+      description: >-
+        The response is the same for every visitor so it can be cached. For a
+        partial rollout the client decides per subject: take the first four bytes
+        of SHA-256("<key>:<subject>") as a big-endian integer, modulo 100; the
+        flag is on when that is below rollout_percentage.
+      operationId: getPublicFeatureFlags
+      x-surfaces: [public, site-server]
+      security: []
+      responses:
+        '200':
+          description: Public flags without descriptions or versions.
+          headers:
+            Cache-Control: {schema: {type: string}}
+            ETag: {schema: {type: string}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/PublicFeatureFlagListResponse'}}}
+        '304':
+          description: The public flags have not changed.
+          headers: {ETag: {schema: {type: string}}}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+        '429': {$ref: ../../common/errors.yaml#/components/responses/TooManyRequests}
+        '500': {$ref: ../../common/errors.yaml#/components/responses/InternalServerError}
+components:
+  schemas:
+    FeatureFlagListResponse:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/FeatureFlag'}}
+    FeatureFlag:
+      type: object
+      required: [key, description, enabled, rollout_percentage, public, version, updated_at]
+      properties:
+        key: {type: string}
+        description: {type: string}
+        enabled: {type: boolean}
+        rollout_percentage: {type: integer, minimum: 0, maximum: 100}
+        public: {type: boolean}
+        version: {type: integer, format: int64, minimum: 1}
+        updated_at: {type: string, format: date-time}
+    FeatureFlagCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [key, description, enabled, rollout_percentage, public]
+      properties:
+        key: {type: string, minLength: 1, maxLength: 64, pattern: '^[a-z][a-z0-9]*([._-][a-z0-9]+)*$'}
+        description: {type: string, maxLength: 200}
+        enabled: {type: boolean}
+        rollout_percentage: {type: integer, minimum: 0, maximum: 100}
+        public: {type: boolean}
+    FeatureFlagUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [description, enabled, rollout_percentage, public, expected_version]
+      properties:
+        description: {type: string, maxLength: 200}
+        enabled: {type: boolean}
+        rollout_percentage: {type: integer, minimum: 0, maximum: 100}
+        public: {type: boolean}
+        expected_version: {type: integer, format: int64, minimum: 1}
+    EvaluatedFeatureFlags:
+      type: object
+      required: [flags]
+      properties:
+        flags: {type: object, additionalProperties: {type: boolean}}
+    PublicFeatureFlagListResponse:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PublicFeatureFlag'}}
+    PublicFeatureFlag:
+      type: object
+      required: [key, enabled, rollout_percentage]
+      properties:
+        key: {type: string}
+        enabled: {type: boolean}
+        rollout_percentage: {type: integer, minimum: 0, maximum: 100}

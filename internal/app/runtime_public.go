@@ -175,6 +175,13 @@ func buildPublicRuntime(
 			return fail(err)
 		}
 	}
+	var featureFlags featureFlagsRuntime
+	if enabledModules["feature_flags"] {
+		featureFlags, err = buildFeatureFlagsRuntime(authorization)
+		if err != nil {
+			return fail(err)
+		}
+	}
 
 	readinessProbes := []httpserver.Probe{
 		{Name: "database", Critical: true, Check: sqlDB.PingContext},
@@ -223,6 +230,7 @@ func buildPublicRuntime(
 	RegisterOperationsJobRoutes(router.Group("/api/v1"), operationsJobs, identity)
 	RegisterCMSRoutes(router.Group("/api/v1"), cms, identity)
 	RegisterAPIKeyRoutes(router.Group("/api/v1"), apiKeys, identity)
+	RegisterFeatureFlagRoutes(router.Group("/api/v1"), featureFlags, identity)
 	protectedSystem := router.Group("/api/v1")
 	protectedSystem.Use(identity.authenticate, identity.csrf)
 	RegisterProtectedSystemRoutes(

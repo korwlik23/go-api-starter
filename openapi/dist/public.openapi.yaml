@@ -108,6 +108,40 @@ paths:
       summary: Resolve one published content translation for the public site.
       tags:
         - Publishing
+  /public/flags:
+    get:
+      description: 'The response is the same for every visitor so it can be cached. For a partial rollout the client decides per subject: take the first four bytes of SHA-256("<key>:<subject>") as a big-endian integer, modulo 100; the flag is on when that is below rollout_percentage.'
+      operationId: getPublicFeatureFlags
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicFeatureFlagListResponse'
+          description: Public flags without descriptions or versions.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            ETag:
+              schema:
+                type: string
+        '304':
+          description: The public flags have not changed.
+          headers:
+            ETag:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      security: []
+      summary: Read the flags marked public.
+      tags:
+        - Feature flags
   /public/menus/{locale}/{location}:
     get:
       operationId: getPublicMenu
@@ -600,6 +634,30 @@ components:
         - aeo
         - updated_at
         - alternates
+      type: object
+    PublicFeatureFlag:
+      properties:
+        enabled:
+          type: boolean
+        key:
+          type: string
+        rollout_percentage:
+          maximum: 100
+          minimum: 0
+          type: integer
+      required:
+        - key
+        - enabled
+        - rollout_percentage
+      type: object
+    PublicFeatureFlagListResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/PublicFeatureFlag'
+          type: array
+      required:
+        - items
       type: object
     PublicGEO:
       additionalProperties: false

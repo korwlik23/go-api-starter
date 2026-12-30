@@ -6,6 +6,7 @@ import (
 	auditmodule "github.com/korwlik23/go-api-starter/internal/modules/audit"
 	authorizationmodule "github.com/korwlik23/go-api-starter/internal/modules/authorization"
 	discoverabilitymodule "github.com/korwlik23/go-api-starter/internal/modules/discoverability"
+	featureflagsmodule "github.com/korwlik23/go-api-starter/internal/modules/feature_flags"
 	identitymodule "github.com/korwlik23/go-api-starter/internal/modules/identity"
 	localizationmodule "github.com/korwlik23/go-api-starter/internal/modules/localization"
 	mediamodule "github.com/korwlik23/go-api-starter/internal/modules/media"
@@ -32,5 +33,6 @@ func MigrationModules() []database.MigrationModule {
 		navigationmodule.MigrationModule(),
 		discoverabilitymodule.MigrationModule(),
 		apikeysmodule.MigrationModule(),
+		featureflagsmodule.MigrationModule(),
 	}
 }

@@ -1379,6 +1379,117 @@ paths:
       tags:
         - Discoverability
       x-required-permission: discoverability.seo.write.own
+  /feature-flags:
+    get:
+      description: Available only when MODULES_ENABLED includes feature_flags.
+      operationId: listFeatureFlags
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeatureFlagListResponse'
+          description: All flags ordered by key.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - SessionCookie: []
+      summary: List every feature flag.
+      tags:
+        - Feature flags
+      x-required-permission: feature_flags.flags.read.system
+    post:
+      operationId: createFeatureFlag
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeatureFlagCreateRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeatureFlag'
+          description: The created flag at version 1.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Create a feature flag.
+      tags:
+        - Feature flags
+      x-required-permission: feature_flags.flags.manage.system
+  /feature-flags/{flag_key}:
+    delete:
+      operationId: deleteFeatureFlag
+      responses:
+        '204':
+          description: The flag was deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Delete a feature flag.
+      tags:
+        - Feature flags
+      x-required-permission: feature_flags.flags.manage.system
+    parameters:
+      - in: path
+        name: flag_key
+        required: true
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+    put:
+      description: The write is refused with 409 when expected_version is not the stored version.
+      operationId: updateFeatureFlag
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeatureFlagUpdateRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeatureFlag'
+          description: The updated flag.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Replace the editable fields of a feature flag.
+      tags:
+        - Feature flags
+      x-required-permission: feature_flags.flags.manage.system
   /locales:
     get:
       operationId: listLocales
@@ -1697,6 +1808,26 @@ paths:
       tags:
         - Localization
       x-required-permission: localization.translations.update.system
+  /me/feature-flags:
+    get:
+      operationId: getMyFeatureFlags
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluatedFeatureFlags'
+          description: Flag keys mapped to on or off for this user.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - SessionCookie: []
+      summary: Read every flag as decided for the signed-in user.
+      tags:
+        - Feature flags
+      x-required-permission: feature_flags.flags.evaluate.own
   /me/password:
     patch:
       operationId: changeMyPassword
@@ -4488,6 +4619,15 @@ components:
       required:
         - error
       type: object
+    EvaluatedFeatureFlags:
+      properties:
+        flags:
+          additionalProperties:
+            type: boolean
+          type: object
+      required:
+        - flags
+      type: object
     ExpectedVersionRequest:
       additionalProperties: false
       properties:
@@ -4495,6 +4635,96 @@ components:
           minimum: 1
           type: integer
       required:
+        - expected_version
+      type: object
+    FeatureFlag:
+      properties:
+        description:
+          type: string
+        enabled:
+          type: boolean
+        key:
+          type: string
+        public:
+          type: boolean
+        rollout_percentage:
+          maximum: 100
+          minimum: 0
+          type: integer
+        updated_at:
+          format: date-time
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - key
+        - description
+        - enabled
+        - rollout_percentage
+        - public
+        - version
+        - updated_at
+      type: object
+    FeatureFlagCreateRequest:
+      additionalProperties: false
+      properties:
+        description:
+          maxLength: 200
+          type: string
+        enabled:
+          type: boolean
+        key:
+          maxLength: 64
+          minLength: 1
+          pattern: ^[a-z][a-z0-9]*([._-][a-z0-9]+)*$
+          type: string
+        public:
+          type: boolean
+        rollout_percentage:
+          maximum: 100
+          minimum: 0
+          type: integer
+      required:
+        - key
+        - description
+        - enabled
+        - rollout_percentage
+        - public
+      type: object
+    FeatureFlagListResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/FeatureFlag'
+          type: array
+      required:
+        - items
+      type: object
+    FeatureFlagUpdateRequest:
+      additionalProperties: false
+      properties:
+        description:
+          maxLength: 200
+          type: string
+        enabled:
+          type: boolean
+        expected_version:
+          format: int64
+          minimum: 1
+          type: integer
+        public:
+          type: boolean
+        rollout_percentage:
+          maximum: 100
+          minimum: 0
+          type: integer
+      required:
+        - description
+        - enabled
+        - rollout_percentage
+        - public
         - expected_version
       type: object
     FieldErrors:
