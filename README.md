@@ -40,7 +40,7 @@ runtime source จาก repository นี้โดยตรง
 
 ## Development prerequisites
 
-- Go `1.26.10`
+- Go `1.26.12`
 - PostgreSQL หรือ dedicated MariaDB/XAMPP test database
 - Docker สำหรับ disposable integration profiles
 
