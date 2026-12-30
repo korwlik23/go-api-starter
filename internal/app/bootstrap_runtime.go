@@ -87,12 +87,16 @@ func RunBootstrap(
 	if err != nil {
 		return BootstrapResult{}, err
 	}
+	eventOutbox, err := buildEventOutbox(manager)
+	if err != nil {
+		return BootstrapResult{}, err
+	}
 	passwords, err := platformcrypto.NewPasswordHasher(defaultPasswordPolicy())
 	if err != nil {
 		return BootstrapResult{}, err
 	}
 	bootstrap, err := NewBootstrap(BootstrapDependencies{
-		Store: store, Auditor: auditor, Passwords: passwords,
+		Store: store, Auditor: auditor, Events: eventOutbox.publisher, Passwords: passwords,
 		Modules: Modules, NewID: newRuntimeID,
 	})
 	if err != nil {

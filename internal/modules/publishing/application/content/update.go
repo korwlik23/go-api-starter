@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	publishingapplication "github.com/korwlik23/go-api-starter/internal/modules/publishing/application"
 	publishingdomain "github.com/korwlik23/go-api-starter/internal/modules/publishing/domain"
 	"github.com/korwlik23/go-api-starter/internal/modules/publishing/ports"
 )
@@ -43,6 +44,10 @@ func (service *ContentMutations) Update(
 		return ports.ContentDetail{}, err
 	}
 	operation := func(operationContext context.Context) error {
+		previous, err := service.previousState(operationContext, input.AccountID, input.TranslationID)
+		if err != nil {
+			return err
+		}
 		result, err = service.dependencies.Repository.Update(
 			operationContext,
 			ports.UpdateContentCommand{
@@ -57,6 +62,15 @@ func (service *ContentMutations) Update(
 		version := result.TranslationVersion
 		if version < 1 {
 			version = input.ExpectedVersion + 1
+		}
+		if err := publishingapplication.PublishStatusChange(
+			operationContext, service.dependencies.Events, publishingapplication.StatusChange{
+				AccountID: input.AccountID, ContentID: input.ContentID,
+				TranslationID: input.TranslationID, LocaleID: result.LocaleID,
+				From: previous.Status, To: translation.Status,
+			},
+		); err != nil {
+			return err
 		}
 		return service.dependencies.Auditor.RecordContentChange(
 			operationContext,

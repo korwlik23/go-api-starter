@@ -7,6 +7,7 @@ import (
 
 	"github.com/korwlik23/go-api-starter/internal/modules/publishing/ports"
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
+	"github.com/korwlik23/go-api-starter/internal/platform/events"
 )
 
 var ErrInvalidRevisionService = errors.New("publishing: invalid revision service")
@@ -32,6 +33,7 @@ type RevisionDependencies struct {
 	Content      ports.ContentRepository
 	Transactions database.Transactor
 	Auditor      RevisionAuditor
+	Events       events.Publisher
 	NewID        func() (string, error)
 	Now          func() time.Time
 }

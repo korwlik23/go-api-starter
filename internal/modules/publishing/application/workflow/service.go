@@ -9,6 +9,7 @@ import (
 	publishingapplication "github.com/korwlik23/go-api-starter/internal/modules/publishing/application"
 	"github.com/korwlik23/go-api-starter/internal/modules/publishing/ports"
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
+	"github.com/korwlik23/go-api-starter/internal/platform/events"
 )
 
 var (
@@ -43,6 +44,7 @@ type Dependencies struct {
 	Transactions     database.Transactor
 	Auditor          WorkflowAuditor
 	CacheInvalidator publishingapplication.CacheInvalidator
+	Events           events.Publisher
 	NewID            func() (string, error)
 	Now              func() time.Time
 }

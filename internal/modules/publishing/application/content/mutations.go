@@ -8,6 +8,7 @@ import (
 	publishingdomain "github.com/korwlik23/go-api-starter/internal/modules/publishing/domain"
 	"github.com/korwlik23/go-api-starter/internal/modules/publishing/ports"
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
+	"github.com/korwlik23/go-api-starter/internal/platform/events"
 )
 
 var ErrInvalidContentMutation = errors.New("publishing: invalid content mutation")
@@ -31,8 +32,24 @@ type ContentMutationDependencies struct {
 	Repository   ports.ContentCommandRepository
 	Transactions database.Transactor
 	Auditor      ContentAuditor
-	NewID        func() (string, error)
-	Now          func() time.Time
+	// Events and States belong together: an event depends on the state that the
+	// write replaces.
+	Events events.Publisher
+	States ports.TranslationStateReader
+	NewID  func() (string, error)
+	Now    func() time.Time
+}
+
+// previousState reads the translation inside the transaction of a write. The
+// version check of the write fails if the translation changes after this read.
+func (service *ContentMutations) previousState(
+	ctx context.Context,
+	accountID, translationID string,
+) (ports.TranslationState, error) {
+	if service.dependencies.States == nil {
+		return ports.TranslationState{}, nil
+	}
+	return service.dependencies.States.TranslationState(ctx, accountID, translationID)
 }
 
 type ContentMutations struct {
@@ -45,7 +62,8 @@ func NewContentMutations(
 	if dependencies.Repository == nil ||
 		dependencies.Auditor == nil ||
 		dependencies.NewID == nil ||
-		dependencies.Now == nil {
+		dependencies.Now == nil ||
+		(dependencies.Events == nil) != (dependencies.States == nil) {
 		return nil, ErrInvalidContentMutation
 	}
 	return &ContentMutations{dependencies: dependencies}, nil

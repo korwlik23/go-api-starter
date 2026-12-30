@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	publishingapplication "github.com/korwlik23/go-api-starter/internal/modules/publishing/application"
 	"github.com/korwlik23/go-api-starter/internal/modules/publishing/ports"
 )
 
@@ -26,12 +27,24 @@ func (service *ContentMutations) Delete(
 		return ErrInvalidContentMutation
 	}
 	return service.runMutation(ctx, func(operationContext context.Context) error {
+		previous, err := service.previousState(operationContext, input.AccountID, input.TranslationID)
+		if err != nil {
+			return err
+		}
 		if err := service.dependencies.Repository.SoftDelete(
 			operationContext,
 			ports.DeleteContentCommand{
 				AccountID: input.AccountID, ContentID: input.ContentID,
 				TranslationID: input.TranslationID, LocaleID: input.LocaleID,
 				ExpectedVersion: input.ExpectedVersion, DeletedAt: now,
+			},
+		); err != nil {
+			return err
+		}
+		if err := publishingapplication.PublishDeletion(
+			operationContext, service.dependencies.Events, publishingapplication.StatusChange{
+				AccountID: input.AccountID, ContentID: input.ContentID,
+				TranslationID: input.TranslationID, LocaleID: previous.LocaleID,
 			},
 		); err != nil {
 			return err

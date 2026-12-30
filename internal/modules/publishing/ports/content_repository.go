@@ -114,6 +114,16 @@ type ContentCommandRepository interface {
 	SoftDelete(context.Context, DeleteContentCommand) error
 }
 
+// TranslationState is what a write is about to replace.
+type TranslationState struct {
+	Status   publishingdomain.Status
+	LocaleID string
+}
+
+type TranslationStateReader interface {
+	TranslationState(ctx context.Context, accountID, translationID string) (TranslationState, error)
+}
+
 func ValidateContentListQuery(query ContentListQuery) error {
 	if !contentIDPattern.MatchString(query.AccountID) ||
 		(!contentIDPattern.MatchString(query.LocaleID) && !validLocaleTag(query.LocaleID)) ||

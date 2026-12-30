@@ -181,6 +181,41 @@ func (repository *ContentRepository) FindPublic(ctx context.Context, accountID, 
 const contentListSelect = "content_items.id AS content_id, content_items.account_id, content_items.kind, content_items.content_key, content_items.status AS content_status, content_items.version AS content_version, content_translations.id AS translation_id, content_translations.locale_id, content_translations.slug, content_translations.path, content_translations.title, content_translations.status AS translation_status, content_translations.version AS translation_version, content_translations.updated_at"
 const contentJoin = "JOIN content_items ON content_items.id = content_translations.content_id AND content_items.account_id = content_translations.account_id"
 
+func (repository *ContentRepository) TranslationState(
+	ctx context.Context,
+	accountID, translationID string,
+) (ports.TranslationState, error) {
+	db, err := repository.connection(ctx)
+	if err != nil {
+		return ports.TranslationState{}, err
+	}
+	account, err := databaseid.Encode(db.Dialector.Name(), accountID)
+	if err != nil {
+		return ports.TranslationState{}, ports.ErrContentNotFound
+	}
+	translation, err := databaseid.Encode(db.Dialector.Name(), translationID)
+	if err != nil {
+		return ports.TranslationState{}, ports.ErrContentNotFound
+	}
+	var record struct {
+		Status   string        `gorm:"column:status"`
+		LocaleID databaseid.ID `gorm:"column:locale_id"`
+	}
+	result := db.Table("content_translations").Select("status, locale_id").
+		Where("account_id = ? AND id = ? AND deleted_at IS NULL", account, translation).Limit(1).Scan(&record)
+	if result.Error != nil {
+		return ports.TranslationState{}, fmt.Errorf("read translation state: %w", result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return ports.TranslationState{}, ports.ErrContentNotFound
+	}
+	return ports.TranslationState{
+		Status: publishingdomain.Status(record.Status), LocaleID: record.LocaleID.String(),
+	}, nil
+}
+
+var _ ports.TranslationStateReader = (*ContentRepository)(nil)
+
 func (repository *ContentRepository) detailQuery(ctx context.Context) (*gormdb.DB, error) {
 	db, err := repository.connection(ctx)
 	if err != nil {

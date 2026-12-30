@@ -8,6 +8,7 @@ import (
 var (
 	ErrInvalidRunner = errors.New("jobs: invalid runner")
 	ErrDuplicateJob  = errors.New("jobs: duplicate job")
+	ErrJobPanicked   = errors.New("jobs: job panicked")
 )
 
 type Job interface {
@@ -43,13 +44,23 @@ func (runner *Runner) RunOnce(ctx context.Context) ([]Result, error) {
 	results := make([]Result, 0, len(runner.jobs))
 	var firstErr error
 	for _, job := range runner.jobs {
-		err := job.Run(ctx)
+		err := runJob(ctx, job)
 		results = append(results, Result{ID: job.ID(), Err: err})
 		if err != nil && firstErr == nil {
 			firstErr = err
 		}
 	}
 	return results, firstErr
+}
+
+// runJob keeps a panicking job from stopping the process.
+func runJob(ctx context.Context, job Job) (err error) {
+	defer func() {
+		if recover() != nil {
+			err = ErrJobPanicked
+		}
+	}()
+	return job.Run(ctx)
 }
 
 type FuncJob struct {

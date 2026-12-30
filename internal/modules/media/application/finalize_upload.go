@@ -6,6 +6,7 @@ import (
 
 	mediadomain "github.com/korwlik23/go-api-starter/internal/modules/media/domain"
 	mediaports "github.com/korwlik23/go-api-starter/internal/modules/media/ports"
+	"github.com/korwlik23/go-api-starter/internal/platform/events"
 )
 
 func (service *Service) FinalizeUpload(ctx context.Context, input FinalizeUploadInput) (mediadomain.Asset, error) {
@@ -59,12 +60,27 @@ func (service *Service) FinalizeUpload(ctx context.Context, input FinalizeUpload
 	if err != nil {
 		return mediadomain.Asset{}, ErrInvalidUploadContent
 	}
-	result, err := service.dependencies.Repository.FinalizeUpload(ctx, mediaports.FinalizeAssetCommand{AccountID: upload.AccountID, UploadID: upload.ID, ExpectedVersion: upload.Version, Asset: asset, FinalizedAt: now})
+	var result mediadomain.Asset
+	err = service.runMutation(ctx, func(operationContext context.Context) error {
+		var err error
+		result, err = service.dependencies.Repository.FinalizeUpload(operationContext, mediaports.FinalizeAssetCommand{AccountID: upload.AccountID, UploadID: upload.ID, ExpectedVersion: upload.Version, Asset: asset, FinalizedAt: now})
+		if err != nil {
+			return err
+		}
+		if err := service.record(operationContext, MediaAuditEvent{ActorUserID: input.ActorUserID, AccountID: upload.AccountID, RequestID: input.RequestID, Action: "media.upload.finalized", UploadID: upload.ID, AssetID: result.ID, Version: result.Version, Data: map[string]any{"mime_type": result.MIMEType, "byte_size": result.ByteSize, "sha256": result.SHA256}}); err != nil {
+			if service.dependencies.Transactions == nil {
+				_, _ = service.dependencies.Repository.SoftDeleteAsset(operationContext, mediaports.DeleteAssetCommand{AccountID: result.AccountID, AssetID: result.ID, ExpectedVersion: result.Version, DeletedAt: now})
+			}
+			return err
+		}
+		if service.dependencies.Events == nil {
+			return nil
+		}
+		return service.dependencies.Events.Publish(operationContext, events.Event{
+			Name: events.MediaFinalized, AccountID: result.AccountID, SubjectID: result.ID,
+		})
+	})
 	if err != nil {
-		return mediadomain.Asset{}, err
-	}
-	if err := service.record(ctx, MediaAuditEvent{ActorUserID: input.ActorUserID, AccountID: upload.AccountID, RequestID: input.RequestID, Action: "media.upload.finalized", UploadID: upload.ID, AssetID: result.ID, Version: result.Version, Data: map[string]any{"mime_type": result.MIMEType, "byte_size": result.ByteSize, "sha256": result.SHA256}}); err != nil {
-		_, _ = service.dependencies.Repository.SoftDeleteAsset(ctx, mediaports.DeleteAssetCommand{AccountID: result.AccountID, AssetID: result.ID, ExpectedVersion: result.Version, DeletedAt: now})
 		return mediadomain.Asset{}, err
 	}
 	return result, nil

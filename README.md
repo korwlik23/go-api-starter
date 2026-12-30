@@ -216,6 +216,32 @@ private network. It must use a different port from `HTTP_ADDRESS`; a port alread
 `route` is the template, such as `/api/v1/users/:user_id`; anything else is `unmatched`. Labels never hold
 ids, paths, emails or addresses. `/livez` and `/readyz` are not counted.
 
+## Background work and domain events
+
+Every API process also runs background work, every 5 seconds: it delivers domain events.
+No separate worker is needed, and several instances can run at the same time.
+
+Modules announce changes through `internal/platform/events`. An event is stored in `outbox_events` in the
+transaction of the change, so it exists exactly when the change was committed.
+
+| Event | Subject | Sent when |
+|---|---|---|
+| `content.published` | content | Content becomes public, or public content is written again |
+| `content.unpublished` | content | Public content is archived or goes back to draft |
+| `content.deleted` | content | Content is deleted |
+| `media.finalized` | asset | An upload becomes an asset |
+| `account.created` | account | Bootstrap creates the account |
+
+Events carry ids only. To react to them, implement `events.Subscriber` and pass it to
+`eventOutbox.dispatcher` in `internal/app/runtime_public.go`:
+
+- Delivery is at least once and in no guaranteed order. Use `Event.ID` to ignore repeats, and read the
+  current state instead of trusting the event.
+- A handler has 30 seconds. After an error, all subscribers of that event are called again: first after
+  1 minute, then with growing delays up to about an hour.
+- After 10 attempts the event stays in the table as `failed`, and the API logs `background job failed`.
+  Delivered events are deleted after 7 days.
+
 ## Database profiles
 
 เลือก config เริ่มต้นจาก `.env.postgres.example`, `.env.mariadb-xampp.example` หรือ

@@ -58,6 +58,8 @@ func TestBootstrapIntegrationIsAtomicAndIdempotent(t *testing.T) {
 		Now:        time.Now,
 	})
 	require.NoError(t, err)
+	eventOutbox, err := buildEventOutbox(manager)
+	require.NoError(t, err)
 	passwords, err := platformcrypto.NewPasswordHasher(platformcrypto.PasswordPolicy{
 		MemoryKiB:   64 * 1024,
 		Iterations:  2,
@@ -67,7 +69,7 @@ func TestBootstrapIntegrationIsAtomicAndIdempotent(t *testing.T) {
 	})
 	require.NoError(t, err)
 	bootstrap, err := NewBootstrap(BootstrapDependencies{
-		Store: store, Auditor: auditor, Passwords: passwords,
+		Store: store, Auditor: auditor, Events: eventOutbox.publisher, Passwords: passwords,
 		Modules: Modules, NewID: newBootstrapUUID,
 	})
 	require.NoError(t, err)
@@ -101,6 +103,7 @@ func TestBootstrapIntegrationIsAtomicAndIdempotent(t *testing.T) {
 		"membership_roles":        1,
 		"system_role_assignments": 1,
 		"audit_events":            1,
+		"outbox_events":           1,
 	}
 	for table, expected := range expectedCounts {
 		require.Equal(t, expected, bootstrapTableCount(t, ctx, db, table), table)
@@ -148,6 +151,7 @@ func cleanBootstrapIntegration(
 
 	for _, table := range []string{
 		"audit_events",
+		"outbox_events",
 		"system_role_assignments",
 		"membership_roles",
 		"role_permissions",

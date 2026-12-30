@@ -7,6 +7,7 @@ import (
 	"github.com/korwlik23/go-api-starter/internal/modular"
 	auditapp "github.com/korwlik23/go-api-starter/internal/modules/audit/application"
 	auditdomain "github.com/korwlik23/go-api-starter/internal/modules/audit/domain"
+	"github.com/korwlik23/go-api-starter/internal/platform/events"
 	"github.com/stretchr/testify/require"
 )
 
@@ -176,6 +177,10 @@ func (auditor *bootstrapAuditorFake) Execute(
 	return auditdomain.Event{}, nil
 }
 
+type discardEvents struct{}
+
+func (discardEvents) Publish(context.Context, events.Event) error { return nil }
+
 type bootstrapPasswordHasherFake struct{}
 
 func (bootstrapPasswordHasherFake) Hash(string) (string, error) {
@@ -193,6 +198,7 @@ func newBootstrapForTest(
 	bootstrap, err := NewBootstrap(BootstrapDependencies{
 		Store:     store,
 		Auditor:   auditor,
+		Events:    discardEvents{},
 		Passwords: bootstrapPasswordHasherFake{},
 		Modules: func() (*modular.Registry, error) {
 			return Modules()

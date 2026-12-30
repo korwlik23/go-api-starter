@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	publishingapplication "github.com/korwlik23/go-api-starter/internal/modules/publishing/application"
 	publishingdomain "github.com/korwlik23/go-api-starter/internal/modules/publishing/domain"
 	"github.com/korwlik23/go-api-starter/internal/modules/publishing/ports"
 )
@@ -83,6 +84,15 @@ func (service *Service) Rollback(
 		if err := service.dependencies.Repository.Create(
 			operationContext,
 			ports.CreateRevisionCommand{AccountID: input.AccountID, Revision: revision, Snapshot: raw},
+		); err != nil {
+			return err
+		}
+		if err := publishingapplication.PublishStatusChange(
+			operationContext, service.dependencies.Events, publishingapplication.StatusChange{
+				AccountID: input.AccountID, ContentID: input.ContentID,
+				TranslationID: input.TranslationID, LocaleID: detail.LocaleID,
+				From: current.TranslationStatus, To: detail.TranslationStatus,
+			},
 		); err != nil {
 			return err
 		}

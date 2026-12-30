@@ -14,6 +14,7 @@ import (
 	auditapp "github.com/korwlik23/go-api-starter/internal/modules/audit/application"
 	auditdomain "github.com/korwlik23/go-api-starter/internal/modules/audit/domain"
 	identitydomain "github.com/korwlik23/go-api-starter/internal/modules/identity/domain"
+	"github.com/korwlik23/go-api-starter/internal/platform/events"
 )
 
 var (
@@ -114,6 +115,7 @@ type bootstrapPasswordHasher interface {
 type BootstrapDependencies struct {
 	Store     BootstrapStore
 	Auditor   bootstrapAuditor
+	Events    events.Publisher
 	Passwords bootstrapPasswordHasher
 	Modules   func() (*modular.Registry, error)
 	NewID     func() (string, error)
@@ -128,6 +130,7 @@ func NewBootstrap(
 ) (*Bootstrap, error) {
 	if dependencies.Store == nil ||
 		dependencies.Auditor == nil ||
+		dependencies.Events == nil ||
 		dependencies.Passwords == nil ||
 		dependencies.Modules == nil ||
 		dependencies.NewID == nil {
@@ -217,6 +220,11 @@ func (bootstrap *Bootstrap) Execute(
 					},
 				); auditErr != nil {
 					return auditErr
+				}
+				if eventErr := bootstrap.dependencies.Events.Publish(transactionContext, events.Event{
+					Name: events.AccountCreated, AccountID: record.AccountID, SubjectID: record.AccountID,
+				}); eventErr != nil {
+					return eventErr
 				}
 				result = BootstrapResult{
 					Created:   true,

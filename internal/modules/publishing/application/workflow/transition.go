@@ -81,6 +81,15 @@ func (service *Service) Transition(
 		); err != nil {
 			return err
 		}
+		if err := publishingapplication.PublishStatusChange(
+			operationContext, service.dependencies.Events, publishingapplication.StatusChange{
+				AccountID: input.AccountID, ContentID: input.ContentID,
+				TranslationID: input.TranslationID, LocaleID: current.LocaleID,
+				From: current.TranslationStatus, To: target,
+			},
+		); err != nil {
+			return err
+		}
 		return service.dependencies.Auditor.RecordWorkflowChange(
 			operationContext,
 			WorkflowAuditEvent{

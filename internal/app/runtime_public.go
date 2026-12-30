@@ -109,7 +109,11 @@ func buildPublicRuntime(
 	if err != nil {
 		return fail(err)
 	}
-	cms, err := buildCMSRuntime(db, cfg, authorization, cacheStore)
+	eventOutbox, err := buildEventOutbox(authorization.transactions)
+	if err != nil {
+		return fail(err)
+	}
+	cms, err := buildCMSRuntime(db, cfg, authorization, cacheStore, eventOutbox.publisher)
 	if err != nil {
 		return fail(err)
 	}
@@ -231,10 +235,18 @@ func buildPublicRuntime(
 		localization.preferences,
 		localization.importExport,
 	)
-	server := httpserver.NewServer(httpserver.ServerConfig{
+	dispatch, err := eventOutbox.dispatcher()
+	if err != nil {
+		return fail(err)
+	}
+	var server HTTPServer = httpserver.NewServer(httpserver.ServerConfig{
 		Address: cfg.HTTP.Address, ReadHeaderTimeout: cfg.HTTP.ReadHeaderTimeout,
 		ShutdownTimeout: cfg.HTTP.ShutdownTimeout,
 	}, router, readiness)
+	server, err = withBackgroundJobs(server, logger, dispatch)
+	if err != nil {
+		return fail(err)
+	}
 	if cfg.Metrics.Listen == "" {
 		return server, closeDependencies, nil
 	}

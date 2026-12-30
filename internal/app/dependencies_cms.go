@@ -39,6 +39,7 @@ import (
 	"github.com/korwlik23/go-api-starter/internal/platform/config"
 	platformcrypto "github.com/korwlik23/go-api-starter/internal/platform/crypto"
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
+	"github.com/korwlik23/go-api-starter/internal/platform/events"
 	gormdb "gorm.io/gorm"
 )
 
@@ -83,9 +84,10 @@ func buildCMSRuntime(
 	cfg config.Config,
 	authorization authorizationRuntime,
 	cacheStore cache.Cache,
+	publisher events.Publisher,
 ) (cmsRouteRegistration, error) {
 	if db == nil || authorization.transactions == nil || authorization.auditor == nil ||
-		authorization.accounts == nil || authorization.evaluator == nil {
+		authorization.accounts == nil || authorization.evaluator == nil || publisher == nil {
 		return cmsRouteRegistration{}, errCMSComposition
 	}
 	transactions := authorization.transactions
@@ -101,6 +103,7 @@ func buildCMSRuntime(
 	}
 	contentMutations, err := contentapp.NewContentMutations(contentapp.ContentMutationDependencies{
 		Repository: contentRepository, Transactions: transactions, Auditor: auditor,
+		Events: publisher, States: contentRepository,
 		NewID: newRuntimeID, Now: time.Now,
 	})
 	if err != nil {
@@ -123,7 +126,7 @@ func buildCMSRuntime(
 		Repository:   workflowRepository,
 		Authorizer:   workflowPermissionAuthorizer{evaluator: authorization.evaluator},
 		Transactions: transactions, Auditor: auditor, CacheInvalidator: invalidator,
-		NewID: newRuntimeID, Now: time.Now,
+		Events: publisher, NewID: newRuntimeID, Now: time.Now,
 	})
 	if err != nil {
 		return cmsRouteRegistration{}, err
@@ -136,7 +139,7 @@ func buildCMSRuntime(
 	if err != nil {
 		return cmsRouteRegistration{}, err
 	}
-	scheduleExecutor := newSchedulePublicationExecutor(db, workflowRepository, transactions, invalidator)
+	scheduleExecutor := newSchedulePublicationExecutor(db, workflowRepository, transactions, invalidator, publisher)
 	scheduleService, err := schedulesapp.NewService(schedulesapp.Dependencies{
 		Repository: scheduleRepository, Transactions: transactions, Auditor: auditor,
 		Executor: scheduleExecutor, NewID: newRuntimeID, Now: time.Now,
@@ -156,7 +159,7 @@ func buildCMSRuntime(
 	}
 	revisionService, err := revisionsapp.NewService(revisionsapp.RevisionDependencies{
 		Repository: revisionRepository, Content: contentRepository, Transactions: transactions,
-		Auditor: auditor, NewID: newRuntimeID, Now: time.Now,
+		Auditor: auditor, Events: publisher, NewID: newRuntimeID, Now: time.Now,
 	})
 	if err != nil {
 		return cmsRouteRegistration{}, err
@@ -237,7 +240,7 @@ func buildCMSRuntime(
 		settings: settingsHandler, audits: auditHandler,
 	}
 	if mediaStorageConfigured(cfg.Media) {
-		mediaRegistration, mediaErr := buildMediaRegistration(cfg, transactions, auditor, authorization.accounts)
+		mediaRegistration, mediaErr := buildMediaRegistration(cfg, transactions, auditor, publisher, authorization.accounts)
 		if mediaErr != nil {
 			return cmsRouteRegistration{}, mediaErr
 		}
@@ -268,6 +271,7 @@ func buildMediaRegistration(
 	cfg config.Config,
 	transactions *database.TransactionManager,
 	auditor cmsAuditAdapter,
+	publisher events.Publisher,
 	accounts *accountsapp.ResolveAccount,
 ) (mediaRouteRegistration, error) {
 	repository, err := mediagorm.NewTransactionalAssetRepository(transactions, cfg.Database.Driver)
@@ -280,6 +284,7 @@ func buildMediaRegistration(
 	}
 	service, err := mediaapp.NewService(mediaapp.Dependencies{
 		Repository: repository, Storage: storage, Auditor: auditor,
+		Transactions: transactions, Events: publisher,
 		NewID: newRuntimeID, Now: time.Now,
 		UploadTTL: 15 * time.Minute, MaxSize: 32 << 20,
 	})

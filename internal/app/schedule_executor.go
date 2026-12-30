@@ -13,6 +13,7 @@ import (
 	"github.com/korwlik23/go-api-starter/internal/modules/publishing/ports"
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
 	"github.com/korwlik23/go-api-starter/internal/platform/databaseid"
+	"github.com/korwlik23/go-api-starter/internal/platform/events"
 	gormdb "gorm.io/gorm"
 )
 
@@ -23,6 +24,7 @@ type schedulePublicationExecutor struct {
 	workflow     *publishinggorm.WorkflowRepository
 	transactions *database.TransactionManager
 	invalidator  publishingapplication.CacheInvalidator
+	events       events.Publisher
 	now          func() time.Time
 	newID        func() (string, error)
 }
@@ -32,10 +34,11 @@ func newSchedulePublicationExecutor(
 	workflow *publishinggorm.WorkflowRepository,
 	transactions *database.TransactionManager,
 	invalidator publishingapplication.CacheInvalidator,
+	publisher events.Publisher,
 ) *schedulePublicationExecutor {
 	return &schedulePublicationExecutor{
 		db: db, workflow: workflow, transactions: transactions,
-		invalidator: invalidator, now: time.Now, newID: newRuntimeID,
+		invalidator: invalidator, events: publisher, now: time.Now, newID: newRuntimeID,
 	}
 }
 
@@ -95,6 +98,13 @@ func (executor *schedulePublicationExecutor) Execute(
 			ToStatus: publishingdomain.StatusPublished, UpdatedAt: now,
 		})
 		if err != nil {
+			return err
+		}
+		if err := publishingapplication.PublishStatusChange(transactionContext, executor.events, publishingapplication.StatusChange{
+			AccountID: schedule.AccountID, ContentID: record.ContentID.String(),
+			TranslationID: schedule.TranslationID, LocaleID: record.LocaleID.String(),
+			From: publishingdomain.StatusScheduled, To: publishingdomain.StatusPublished,
+		}); err != nil {
 			return err
 		}
 		return executor.workflow.AppendEvent(transactionContext, ports.WorkflowEvent{

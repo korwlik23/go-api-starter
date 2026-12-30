@@ -8,6 +8,8 @@ import (
 
 	mediadomain "github.com/korwlik23/go-api-starter/internal/modules/media/domain"
 	mediaports "github.com/korwlik23/go-api-starter/internal/modules/media/ports"
+	"github.com/korwlik23/go-api-starter/internal/platform/database"
+	"github.com/korwlik23/go-api-starter/internal/platform/events"
 	platformstorage "github.com/korwlik23/go-api-starter/internal/platform/storage"
 )
 
@@ -40,10 +42,13 @@ type Dependencies struct {
 	Repository mediaports.AssetRepository
 	Storage    platformstorage.ObjectStore
 	Auditor    MediaAuditor
-	NewID      func() (string, error)
-	Now        func() time.Time
-	UploadTTL  time.Duration
-	MaxSize    int64
+	// Transactions and Events belong together: an event is stored with its asset.
+	Transactions database.Transactor
+	Events       events.Publisher
+	NewID        func() (string, error)
+	Now          func() time.Time
+	UploadTTL    time.Duration
+	MaxSize      int64
 }
 
 type Service struct {
@@ -51,7 +56,8 @@ type Service struct {
 }
 
 func NewService(dependencies Dependencies) (*Service, error) {
-	if dependencies.Repository == nil || dependencies.Storage == nil || dependencies.Auditor == nil || dependencies.NewID == nil || dependencies.Now == nil {
+	if dependencies.Repository == nil || dependencies.Storage == nil || dependencies.Auditor == nil || dependencies.NewID == nil || dependencies.Now == nil ||
+		(dependencies.Events == nil) != (dependencies.Transactions == nil) {
 		return nil, ErrInvalidService
 	}
 	if dependencies.UploadTTL <= 0 {
@@ -107,6 +113,13 @@ func (service *Service) markUploadFailed(ctx context.Context, upload mediadomain
 		State: state, UpdatedAt: now,
 	})
 	_ = service.dependencies.Storage.Delete(ctx, upload.StorageKey)
+}
+
+func (service *Service) runMutation(ctx context.Context, operation func(context.Context) error) error {
+	if service.dependencies.Transactions == nil {
+		return operation(ctx)
+	}
+	return service.dependencies.Transactions.WithinTransaction(ctx, operation)
 }
 
 func (service *Service) record(ctx context.Context, event MediaAuditEvent) error {
