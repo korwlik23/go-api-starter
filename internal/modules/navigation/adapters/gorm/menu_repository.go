@@ -253,7 +253,7 @@ func (repository *MenuRepository) Create(ctx context.Context, command ports.Crea
 	if err != nil {
 		return navigationdomain.Menu{}, err
 	}
-	menuID, accountID, localeID, err := repository.encodeMenuIDs(command.Menu.AccountID, command.Menu.ID, command.Menu.LocaleID)
+	accountID, menuID, localeID, err := repository.encodeMenuIDs(command.Menu.AccountID, command.Menu.ID, command.Menu.LocaleID)
 	if err != nil {
 		return navigationdomain.Menu{}, ports.ErrInvalidMenuRepository
 	}

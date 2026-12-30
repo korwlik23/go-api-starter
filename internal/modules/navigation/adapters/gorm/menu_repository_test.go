@@ -2,6 +2,7 @@ package gorm
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"testing"
 	"time"
@@ -54,6 +55,31 @@ func TestM3B4PublicMenuResolverScopesAccountLocaleAndEnabledItems(t *testing.T) 
 	require.NoError(t, err)
 	require.Len(t, menu.Items, 1)
 	require.Equal(t, "/home", menu.Items[0].Target)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestCreateMenuWritesTheAccountAndMenuIDsToTheirOwnColumns(t *testing.T) {
+	t.Parallel()
+
+	db, mock := navigationRepositoryDatabase(t)
+	repository, err := NewMenuRepository(db)
+	require.NoError(t, err)
+	now := time.Date(2026, 8, 2, 10, 0, 0, 0, time.UTC)
+	stop := errors.New("stop after the insert")
+	mock.ExpectBegin()
+	mock.ExpectExec(regexp.QuoteMeta(`INSERT INTO "navigation_menus" ("account_id","created_at","enabled","id","locale_id","menu_key","name","updated_at","version")`)).
+		WithArgs(
+			"018f1f64-7b2a-7c10-8bf2-3c40d5f67580", now, true, "018f1f64-7b2a-7c10-8bf2-3c40d5f67581",
+			"018f1f64-7b2a-7c10-8bf2-3c40d5f67582", "main", "Main", now, 1,
+		).
+		WillReturnError(stop)
+	mock.ExpectRollback()
+	_, err = repository.Create(context.Background(), ports.CreateMenuCommand{Menu: navigationdomain.Menu{
+		ID: "018f1f64-7b2a-7c10-8bf2-3c40d5f67581", AccountID: "018f1f64-7b2a-7c10-8bf2-3c40d5f67580",
+		LocaleID: "018f1f64-7b2a-7c10-8bf2-3c40d5f67582", Key: "main", Name: "Main",
+		Enabled: true, Version: 1, CreatedAt: now, UpdatedAt: now,
+	}})
+	require.ErrorIs(t, err, stop)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
