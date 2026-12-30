@@ -27,3 +27,11 @@ func TestA11ARouter(t *testing.T) {
 	require.Equal(t, http.StatusOK, response.Code)
 	require.Equal(t, "203.0.113.10", response.Body.String())
 }
+
+func TestPublicRouterDoesNotServeMetrics(t *testing.T) {
+	t.Parallel()
+
+	recorder := httptest.NewRecorder()
+	NewRouter(nil).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	require.Equal(t, http.StatusNotFound, recorder.Code)
+}

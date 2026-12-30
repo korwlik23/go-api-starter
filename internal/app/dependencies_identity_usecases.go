@@ -12,6 +12,7 @@ import (
 	"github.com/korwlik23/go-api-starter/internal/platform/config"
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
 	"github.com/korwlik23/go-api-starter/internal/platform/mail"
+	"github.com/korwlik23/go-api-starter/internal/platform/telemetry"
 )
 
 // Identity use cases: application services composed from repositories and security.
@@ -39,6 +40,7 @@ func newIdentityUseCases(
 	transactions database.Transactor,
 	mailSender mail.Sender,
 	logger *slog.Logger,
+	metrics *telemetry.Metrics,
 ) (identityUseCases, error) {
 	attempts, err := authapp.NewAttemptPolicy(authapp.AttemptPolicyDependencies{
 		Repository:           repositories.attempts,
@@ -87,7 +89,9 @@ func newIdentityUseCases(
 	if err != nil {
 		return identityUseCases{}, err
 	}
-	login, err := authapp.NewLoginFlow(passwordLogin, repositories.mfa, rotator)
+	login, err := authapp.NewLoginFlow(
+		countedPasswordLogin{next: passwordLogin, metrics: metrics}, repositories.mfa, rotator,
+	)
 	if err != nil {
 		return identityUseCases{}, err
 	}

@@ -24,13 +24,14 @@ func buildCacheStore(
 	cfg config.CacheConfig,
 	client *redis.Client,
 	logger *slog.Logger,
+	metrics cache.MetricsHook,
 ) (cache.Cache, error) {
 	switch cfg.Store {
 	case "", "memory":
 		memory, err := cache.NewMemory(cache.MemoryOptions{
 			MaxEntries: defaultCacheEntries, MaxBytes: defaultCacheBytes,
 			DefaultTTL: defaultCacheTTL, DefaultStaleIfError: defaultCacheStaleWindow,
-			Now: time.Now,
+			Now: time.Now, Metrics: metrics,
 		})
 		if err != nil {
 			return nil, err
@@ -40,7 +41,7 @@ func buildCacheStore(
 		shared, err := cache.NewRedis(client, cache.RedisOptions{
 			MaxEntryBytes: defaultCacheEntryBytes,
 			DefaultTTL:    defaultCacheTTL, DefaultStaleIfError: defaultCacheStaleWindow,
-			Now: time.Now,
+			Now: time.Now, Metrics: metrics,
 			OnFailure: func(operation string, err error) {
 				logger.Warn("redis cache failed",
 					slog.String("operation", operation), slog.String("error", err.Error()))

@@ -196,6 +196,26 @@ sessions there; the default is the database.
 | `CACHE_STORE` | `memory` | `memory` (one instance) or `redis` (shared, needs `REDIS_ENABLED=true`) |
 | `RATE_LIMIT_STORE` | `memory` | `memory` (one instance) or `redis` (shared, needs `REDIS_ENABLED=true`) |
 
+## Metrics (optional)
+
+`METRICS_LISTEN=127.0.0.1:9090` serves Prometheus metrics at `/metrics` on a separate listener. Empty
+turns it off, and the public port never serves them. The listener has no login: bind it to loopback or a
+private network. It must use a different port from `HTTP_ADDRESS`; a port already in use stops startup.
+
+| Metric | Labels | Meaning |
+| --- | --- | --- |
+| `http_requests_total` | `method`, `route`, `status` | Finished requests; errors are `status=~"5.."` |
+| `http_request_duration_seconds` | `method`, `route` | Latency histogram |
+| `auth_failures_total` | `method` | Wrong password, TOTP or recovery code |
+| `rate_limit_denied_total` | `policy` | Requests refused by a rate limit |
+| `jobs` | `state` | Queued, running and failed jobs, counted on each scrape |
+| `cache_events_total` | `event` | Public content cache; no hits until an endpoint reads the cache |
+| `go_sql_*` | `db_name` | Database connection pool |
+| `go_*`, `process_*` | | Runtime |
+
+`route` is the template, such as `/api/v1/users/:user_id`; anything else is `unmatched`. Labels never hold
+ids, paths, emails or addresses. `/livez` and `/readyz` are not counted.
+
 ## Database profiles
 
 เลือก config เริ่มต้นจาก `.env.postgres.example`, `.env.mariadb-xampp.example` หรือ

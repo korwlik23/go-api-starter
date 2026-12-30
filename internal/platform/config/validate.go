@@ -74,6 +74,9 @@ func Validate(cfg Config) error {
 	if err := validateSessionStore(cfg.Session.Store, cfg.Redis); err != nil {
 		return err
 	}
+	if err := validateMetricsConfig(cfg.Metrics, cfg.HTTP.Address); err != nil {
+		return err
+	}
 	if err := validateCacheConfig(cfg.Cache, cfg.Redis); err != nil {
 		return err
 	}

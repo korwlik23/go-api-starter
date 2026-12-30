@@ -14,6 +14,7 @@ import (
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
 	"github.com/korwlik23/go-api-starter/internal/platform/mail"
 	platformmiddleware "github.com/korwlik23/go-api-starter/internal/platform/middleware"
+	"github.com/korwlik23/go-api-starter/internal/platform/telemetry"
 	gormdb "gorm.io/gorm"
 )
 
@@ -51,6 +52,7 @@ func buildIdentityRuntime(
 	trustedProxies config.TrustedProxySet,
 	limiting rateLimiting,
 	sessions sessionStorage,
+	metrics *telemetry.Metrics,
 	logger *slog.Logger,
 	mailSender mail.Sender,
 	authorization authorizationRuntime,
@@ -64,7 +66,7 @@ func buildIdentityRuntime(
 	if err != nil {
 		return identityRuntime{}, err
 	}
-	useCases, err := newIdentityUseCases(cfg, repositories, security, transactions, mailSender, logger)
+	useCases, err := newIdentityUseCases(cfg, repositories, security, transactions, mailSender, logger, metrics)
 	if err != nil {
 		return identityRuntime{}, err
 	}
@@ -81,6 +83,7 @@ func buildIdentityRuntime(
 		repositories,
 		cookie,
 		trustedProxies,
+		metrics,
 	)
 	if err != nil {
 		return identityRuntime{}, err
@@ -170,7 +173,7 @@ func buildIdentityRuntime(
 		return identityRuntime{}, err
 	}
 	rateLimits, err := identityhttp.NewRateLimits(identityhttp.RateLimitDependencies{
-		Limiter: limiting.limiter, TrustedProxies: trustedProxies,
+		Limiter: metrics.RateLimits(limiting.limiter), TrustedProxies: trustedProxies,
 		ClientKey: limiting.clientKey, Logger: logger,
 	})
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 	identityhttp "github.com/korwlik23/go-api-starter/internal/modules/identity/transport/http"
 	"github.com/korwlik23/go-api-starter/internal/platform/config"
 	platformmiddleware "github.com/korwlik23/go-api-starter/internal/platform/middleware"
+	"github.com/korwlik23/go-api-starter/internal/platform/telemetry"
 )
 
 // Identity HTTP handlers: transport bindings for the identity use cases.
@@ -16,6 +17,7 @@ func newIdentityHandlers(
 	repositories identityRepositories,
 	cookie *identityhttp.SessionCookie,
 	trustedProxies config.TrustedProxySet,
+	metrics *telemetry.Metrics,
 ) (identityhttp.RouteHandlers, error) {
 	csrfHandler, err := identityhttp.NewCSRFHandler(
 		useCases.createAnonymous,
@@ -65,9 +67,10 @@ func newIdentityHandlers(
 	if err != nil {
 		return identityhttp.RouteHandlers{}, err
 	}
+	mfa := countedMFA{totp: useCases.verifyMFA, recovery: useCases.verifyRecovery, metrics: metrics}
 	mfaHandler, err := identityhttp.NewMFAHandler(
-		useCases.verifyMFA,
-		useCases.verifyRecovery,
+		mfa,
+		mfa,
 		cookie.Write,
 	)
 	if err != nil {

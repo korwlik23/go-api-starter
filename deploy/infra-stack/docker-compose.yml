@@ -86,6 +86,7 @@ x-app-env: &app-env
   REDIS_DATABASE: "0"
   CACHE_STORE: ${CACHE_STORE:-memory}
   RATE_LIMIT_STORE: ${RATE_LIMIT_STORE:-memory}
+  METRICS_LISTEN: ${METRICS_LISTEN:-}
 
 services:
   api:

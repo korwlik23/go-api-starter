@@ -115,6 +115,7 @@ func TestA2(t *testing.T) {
 	require.Equal(t, time.Minute, cfg.RateLimits.Baseline.Window)
 	require.False(t, cfg.Redis.Enabled)
 	require.Equal(t, "memory", cfg.Cache.Store)
+	require.Empty(t, cfg.Metrics.Listen)
 	require.Equal(t, "memory", cfg.RateLimits.Store)
 	require.Equal(t, 0, cfg.Redis.Database)
 
@@ -124,6 +125,7 @@ func TestA2(t *testing.T) {
 	values["DB_PASSWORD"] = "  database-password  "
 	values["REDIS_PASSWORD"] = "  redis-password  "
 	values["CACHE_STORE"] = " redis "
+	values["METRICS_LISTEN"] = "127.0.0.1:9191"
 	values["RATE_LIMIT_STORE"] = " redis "
 	values["MAIL_DRIVER"] = "smtp"
 	values["MAIL_SMTP_HOST"] = "smtp.example.test"
@@ -153,6 +155,7 @@ func TestA2(t *testing.T) {
 	require.Equal(t, "  database-password  ", cfg.Database.Password)
 	require.Equal(t, "  redis-password  ", cfg.Redis.Password)
 	require.Equal(t, "redis", cfg.Cache.Store)
+	require.Equal(t, "127.0.0.1:9191", cfg.Metrics.Listen)
 	require.Equal(t, "redis", cfg.RateLimits.Store)
 	require.Equal(t, "smtp", cfg.Mail.Driver)
 	require.Equal(t, "smtp.example.test", cfg.Mail.SMTP.Host)

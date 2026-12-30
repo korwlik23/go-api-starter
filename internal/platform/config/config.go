@@ -27,6 +27,7 @@ type Config struct {
 	RateLimits     RateLimitsConfig
 	Redis          RedisConfig
 	Cache          CacheConfig
+	Metrics        MetricsConfig
 	Modules        ModulesConfig
 }
 
@@ -179,6 +180,12 @@ type RedisConfig struct {
 	Address  string
 	Password string
 	Database int
+}
+
+// MetricsConfig holds the address of the internal metrics listener. An empty
+// address turns it off.
+type MetricsConfig struct {
+	Listen string
 }
 
 // CacheConfig selects where public read models are cached. Only Redis is

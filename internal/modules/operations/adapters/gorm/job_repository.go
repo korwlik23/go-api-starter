@@ -83,6 +83,32 @@ func (repository *JobRepository) List(ctx context.Context, limit int) ([]domain.
 	return items, nil
 }
 
+// CountUnfinished counts jobs by state. Finished jobs are left out because
+// they only accumulate, which would make every metrics read slower.
+func (repository *JobRepository) CountUnfinished(ctx context.Context) (map[string]int64, error) {
+	db, err := repository.connection(ctx)
+	if err != nil {
+		return nil, err
+	}
+	counts := map[string]int64{
+		string(domain.StateQueued): 0, string(domain.StateRunning): 0, string(domain.StateFailed): 0,
+	}
+	var rows []struct {
+		State string
+		Total int64
+	}
+	if err := db.Table("operation_jobs").Select("state, COUNT(*) AS total").
+		Where("state IN ?", []string{
+			string(domain.StateQueued), string(domain.StateRunning), string(domain.StateFailed),
+		}).Group("state").Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("count unfinished jobs: %w", err)
+	}
+	for _, row := range rows {
+		counts[row.State] = row.Total
+	}
+	return counts, nil
+}
+
 func (repository *JobRepository) Find(ctx context.Context, id string) (domain.Job, error) {
 	db, err := repository.connection(ctx)
 	if err != nil {

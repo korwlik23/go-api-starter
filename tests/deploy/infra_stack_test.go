@@ -172,6 +172,22 @@ func TestInfraStackRedisIsOptInFromTheProjectEnv(t *testing.T) {
 	require.Equal(t, "redis", cfg.Session.Store)
 }
 
+func TestInfraStackKeepsMetricsOffThePublicRoute(t *testing.T) {
+	env := projectEnv(t)
+	api := loadCompose(t).Services["api"]
+	require.Empty(t, serviceEnv(t, api, env)["METRICS_LISTEN"], "off by default")
+
+	env["METRICS_LISTEN"] = "0.0.0.0:9090"
+	cfg, err := config.Load(lookup(serviceEnv(t, api, env)))
+	require.NoError(t, err)
+	require.NoError(t, config.Validate(cfg))
+	require.Contains(t, strings.Join(api.Labels, "\n"), "loadbalancer.server.port=8080")
+	require.NotContains(t, strings.Join(api.Labels, "\n"), "9090")
+	raw, err := os.ReadFile(filepath.Join(templateDir, "docker-compose.yml"))
+	require.NoError(t, err)
+	require.NotRegexp(t, `(?m)^\s+ports:`, string(raw), "no port may be published on the host")
+}
+
 func TestOnlyMigrateServiceHoldsDatabaseOwner(t *testing.T) {
 	env := projectEnv(t)
 	compose := loadCompose(t)

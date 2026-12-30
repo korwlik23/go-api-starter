@@ -253,6 +253,9 @@ func Load(lookup LookupFunc) (Config, error) {
 	if cfg.RateLimits.Store, err = defaultStringValue(lookup, "RATE_LIMIT_STORE", "memory"); err != nil {
 		return Config{}, err
 	}
+	if cfg.Metrics.Listen, err = defaultStringValue(lookup, "METRICS_LISTEN", ""); err != nil {
+		return Config{}, err
+	}
 	if cfg.Cache.Store, err = defaultStringValue(lookup, "CACHE_STORE", "memory"); err != nil {
 		return Config{}, err
 	}

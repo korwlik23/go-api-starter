@@ -101,7 +101,11 @@ func buildPublicRuntime(
 	if err != nil {
 		return fail(err)
 	}
-	cacheStore, err := buildCacheStore(cfg.Cache, redisClient, logger)
+	metrics := telemetry.NewMetrics()
+	if err := watchStorage(metrics, sqlDB, authorization.transactions); err != nil {
+		return fail(err)
+	}
+	cacheStore, err := buildCacheStore(cfg.Cache, redisClient, logger, metrics)
 	if err != nil {
 		return fail(err)
 	}
@@ -136,6 +140,7 @@ func buildPublicRuntime(
 		trustedProxies,
 		rateLimits,
 		sessions,
+		metrics,
 		logger,
 		mailSender,
 		authorization,
@@ -193,6 +198,7 @@ func buildPublicRuntime(
 		}
 	}
 	router.Use(
+		metrics.HTTP(),
 		platformmiddleware.SecurityHeaders(),
 		platformmiddleware.RequestID(nil),
 		cors,
@@ -229,5 +235,8 @@ func buildPublicRuntime(
 		Address: cfg.HTTP.Address, ReadHeaderTimeout: cfg.HTTP.ReadHeaderTimeout,
 		ShutdownTimeout: cfg.HTTP.ShutdownTimeout,
 	}, router, readiness)
-	return server, closeDependencies, nil
+	if cfg.Metrics.Listen == "" {
+		return server, closeDependencies, nil
+	}
+	return httpserver.WithMetrics(server, cfg.Metrics.Listen, metrics.Handler()), closeDependencies, nil
 }

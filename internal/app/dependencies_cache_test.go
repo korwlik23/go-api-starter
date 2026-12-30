@@ -16,12 +16,12 @@ func TestCacheStoreSelectsTheAdapter(t *testing.T) {
 	t.Parallel()
 
 	logger := slog.New(slog.DiscardHandler)
-	store, err := buildCacheStore(config.CacheConfig{Store: "memory"}, nil, logger)
+	store, err := buildCacheStore(config.CacheConfig{Store: "memory"}, nil, logger, nil)
 	require.NoError(t, err)
 	require.IsType(t, &cache.Memory{}, store)
 
 	for _, name := range []string{"redis", "file"} {
-		store, err = buildCacheStore(config.CacheConfig{Store: name}, nil, logger)
+		store, err = buildCacheStore(config.CacheConfig{Store: name}, nil, logger, nil)
 		require.Error(t, err)
 		require.Nil(t, store)
 	}
@@ -38,7 +38,7 @@ func TestRedisCacheOutageIsLoggedAndDoesNotFailTheMutation(t *testing.T) {
 	}, "shop", logger)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = client.Close() })
-	store, err := buildCacheStore(config.CacheConfig{Store: "redis"}, client, logger)
+	store, err := buildCacheStore(config.CacheConfig{Store: "redis"}, client, logger, nil)
 	require.NoError(t, err)
 
 	key := cache.Key{Version: 1, Namespace: "publishing.content", AccountID: "a", ContentID: "c", Locale: "th", Path: "/"}
