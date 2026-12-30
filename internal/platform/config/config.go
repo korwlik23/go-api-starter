@@ -26,6 +26,7 @@ type Config struct {
 	Identity       IdentityConfig
 	RateLimits     RateLimitsConfig
 	Redis          RedisConfig
+	Cache          CacheConfig
 	Modules        ModulesConfig
 }
 
@@ -175,4 +176,10 @@ type RedisConfig struct {
 	Address  string
 	Password string
 	Database int
+}
+
+// CacheConfig selects where public read models are cached. Only Redis is
+// shared between API instances.
+type CacheConfig struct {
+	Store string
 }

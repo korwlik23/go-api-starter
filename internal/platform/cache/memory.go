@@ -106,16 +106,8 @@ func (memory *Memory) Set(ctx context.Context, key Key, value []byte, options Se
 	if err := key.Validate(); err != nil {
 		return err
 	}
-	if options.TTL <= 0 {
-		options.TTL = memory.defaultTTL
-	}
-	if options.StaleIfError < 0 {
-		return ErrInvalidCacheOptions
-	}
-	if options.StaleIfError == 0 {
-		options.StaleIfError = memory.defaultStale
-	}
-	if options.TTL <= 0 || len(value) == 0 {
+	options, err := options.resolve(memory.defaultTTL, memory.defaultStale)
+	if err != nil || len(value) == 0 {
 		return ErrInvalidCacheOptions
 	}
 	if int64(len(value)) > memory.maxBytes {

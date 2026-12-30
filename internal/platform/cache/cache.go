@@ -1,5 +1,5 @@
-// Package cache contains bounded, process-local cache primitives used by
-// public read models. Cache entries are never a source of truth: callers must
+// Package cache contains the cache port used by public read models, with a
+// bounded process-local adapter and a shared Redis adapter. Cache entries are never a source of truth: callers must
 // be able to rebuild a value from the database when a lookup misses.
 package cache
 
@@ -42,16 +42,21 @@ func (key Key) Validate() error {
 }
 
 // Canonical returns a stable, delimiter-safe representation suitable for
-// logs, metrics and external cache implementations. The path is escaped so
-// slash and separator characters cannot create ambiguous keys.
+// logs, metrics and external cache implementations. Every segment is escaped so
+// separator and glob characters cannot create ambiguous keys.
 func (key Key) Canonical() string {
 	return fmt.Sprintf(
 		"cache:v%d:%s:%s:%s:%s:%s",
 		key.Version,
-		url.PathEscape(key.Namespace), url.PathEscape(key.AccountID),
-		url.PathEscape(key.ContentID), url.PathEscape(key.Locale),
-		url.PathEscape(key.Path),
+		escapeSegment(key.Namespace), escapeSegment(key.AccountID),
+		escapeSegment(key.ContentID), escapeSegment(key.Locale),
+		escapeSegment(key.Path),
 	)
+}
+
+// escapeSegment uses query escaping because path escaping keeps ":".
+func escapeSegment(value string) string {
+	return url.QueryEscape(value)
 }
 
 // Invalidation selects a set of cache entries. Empty selectors are wildcards;
@@ -111,6 +116,20 @@ type Lookup struct {
 type SetOptions struct {
 	TTL          time.Duration
 	StaleIfError time.Duration
+}
+
+// resolve fills unset durations with the adapter defaults.
+func (options SetOptions) resolve(ttl, staleIfError time.Duration) (SetOptions, error) {
+	if options.StaleIfError < 0 {
+		return SetOptions{}, ErrInvalidCacheOptions
+	}
+	if options.TTL <= 0 {
+		options.TTL = ttl
+	}
+	if options.StaleIfError == 0 {
+		options.StaleIfError = staleIfError
+	}
+	return options, nil
 }
 
 type Metric struct {

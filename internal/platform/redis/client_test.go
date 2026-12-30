@@ -2,6 +2,7 @@ package redis
 
 import (
 	"context"
+	"errors"
 	"net"
 	"os"
 	"os/exec"
@@ -23,7 +24,7 @@ func TestPingUsesThePasswordAndDatabase(t *testing.T) {
 	})
 
 	require.NoError(t, client.Ping(context.Background()))
-	require.NoError(t, client.commands.Set(context.Background(), "key", "value", 0).Err())
+	require.NoError(t, client.Commands().Set(context.Background(), "key", "value", 0).Err())
 	stored, err := server.DB(3).Get("key")
 	require.NoError(t, err)
 	require.Equal(t, "value", stored)
@@ -80,10 +81,45 @@ func TestNewClientRejectsUnusableConfiguration(t *testing.T) {
 		{Enabled: false, Address: "127.0.0.1:6379"},
 		{Enabled: true, Address: ""},
 	} {
-		client, err := NewClient(cfg)
+		client, err := NewClient(cfg, "app")
 		require.ErrorIs(t, err, ErrInvalidConfiguration)
 		require.Nil(t, client)
 	}
+}
+
+func TestKeysAreScopedToTheApp(t *testing.T) {
+	t.Parallel()
+
+	cfg := config.RedisConfig{Enabled: true, Address: "127.0.0.1:1"}
+	shop, err := NewClient(cfg, "shop")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = shop.Close() })
+	require.Equal(t, "shop:cache:index", shop.Key("cache:index"))
+
+	nested, err := NewClient(cfg, "shop:cache")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = nested.Close() })
+	require.NotEqual(t, shop.Key("cache:index"), nested.Key("index"))
+
+	unnamed, err := NewClient(cfg, " ")
+	require.ErrorIs(t, err, ErrInvalidConfiguration)
+	require.Nil(t, unnamed)
+}
+
+func TestErrorHidesDriverDetail(t *testing.T) {
+	t.Parallel()
+
+	require.NoError(t, Error(nil))
+	require.ErrorIs(t, Error(errors.New("dial tcp 10.0.0.1:6379: refused")), ErrUnavailable)
+	require.NotContains(t, Error(errors.New("dial tcp 10.0.0.1:6379: refused")).Error(), "10.0.0.1")
+
+	server := miniredis.RunT(t)
+	client := newTestClient(t, config.RedisConfig{Enabled: true, Address: server.Addr()})
+	server.SetError("OOM command not allowed for key private-key")
+	rejected := Error(client.Commands().Set(context.Background(), "private-key", "x", 0).Err())
+	require.ErrorIs(t, rejected, ErrRejected)
+	require.Contains(t, rejected.Error(), "OOM")
+	require.NotContains(t, rejected.Error(), "private-key")
 }
 
 func TestNilClientIsUnavailable(t *testing.T) {
@@ -117,7 +153,7 @@ func TestConnectionFailuresDoNotWriteUnstructuredLogs(t *testing.T) {
 
 func newTestClient(t *testing.T, cfg config.RedisConfig) *Client {
 	t.Helper()
-	client, err := NewClient(cfg)
+	client, err := NewClient(cfg, "app")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = client.Close() })
 	return client

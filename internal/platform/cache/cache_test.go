@@ -35,3 +35,14 @@ func TestM3C3KeyCanonicalIncludesVersionAndScopes(t *testing.T) {
 	_, err = (&Memory{}).Get(context.Background(), first)
 	require.ErrorIs(t, err, ErrInvalidMemory)
 }
+
+func TestCanonicalKeysCannotCollideAcrossSegments(t *testing.T) {
+	t.Parallel()
+
+	first := Key{Version: 1, Namespace: "n", AccountID: "a:b", ContentID: "c", Locale: "th", Path: "/"}
+	second := Key{Version: 1, Namespace: "n", AccountID: "a", ContentID: "b:c", Locale: "th", Path: "/"}
+	require.NotEqual(t, first.Canonical(), second.Canonical())
+	require.NotContains(t, Key{
+		Version: 1, Namespace: "n*", AccountID: "[a]", ContentID: "?", Locale: "th", Path: `\`,
+	}.Canonical(), "*")
+}

@@ -21,6 +21,7 @@ func TestDisabledRedisBuildsNothing(t *testing.T) {
 	client, err := buildRedisClient(
 		context.Background(),
 		config.RedisConfig{Address: "127.0.0.1:1"},
+		"app",
 		slog.New(slog.NewJSONHandler(&logs, nil)),
 	)
 	require.NoError(t, err)
@@ -37,6 +38,7 @@ func TestUnreachableRedisWarnsButDoesNotStopStartup(t *testing.T) {
 	client, err := buildRedisClient(
 		context.Background(),
 		config.RedisConfig{Enabled: true, Address: server.Addr(), Password: "wrong-secret"},
+		"app",
 		slog.New(slog.NewJSONHandler(&logs, nil)),
 	)
 	require.NoError(t, err)
@@ -54,6 +56,7 @@ func TestRedisOutageAffectsReadinessOnlyWhenRequired(t *testing.T) {
 	client, err := buildRedisClient(
 		context.Background(),
 		config.RedisConfig{Enabled: true, Address: server.Addr()},
+		"app",
 		slog.New(slog.NewJSONHandler(&logs, nil)),
 	)
 	require.NoError(t, err)

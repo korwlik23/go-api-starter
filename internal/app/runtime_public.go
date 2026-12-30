@@ -88,7 +88,25 @@ func buildPublicRuntime(
 	if err != nil {
 		return fail(err)
 	}
-	cms, err := buildCMSRuntime(db, cfg, authorization)
+	level := slog.LevelInfo
+	if err := level.UnmarshalText([]byte(cfg.Log.Level)); err != nil {
+		return fail(fmt.Errorf("app: invalid log level"))
+	}
+	logger := telemetry.NewLogger(os.Stdout, telemetry.LoggerOptions{
+		Service: cfg.App.Name, Environment: string(cfg.App.Environment), Level: level,
+	})
+	redisClient, err := buildRedisClient(ctx, cfg.Redis, cfg.App.Name, logger)
+	if err != nil {
+		return fail(err)
+	}
+	if redisClient != nil {
+		closeDependencies = closeAll(redisClient.Close, sqlDB.Close)
+	}
+	cacheStore, err := buildCacheStore(cfg.Cache, redisClient, logger)
+	if err != nil {
+		return fail(err)
+	}
+	cms, err := buildCMSRuntime(db, cfg, authorization, cacheStore)
 	if err != nil {
 		return fail(err)
 	}
@@ -140,20 +158,6 @@ func buildPublicRuntime(
 	if err != nil {
 		return fail(err)
 	}
-	level := slog.LevelInfo
-	if err := level.UnmarshalText([]byte(cfg.Log.Level)); err != nil {
-		return fail(fmt.Errorf("app: invalid log level"))
-	}
-	logger := telemetry.NewLogger(os.Stdout, telemetry.LoggerOptions{
-		Service: cfg.App.Name, Environment: string(cfg.App.Environment), Level: level,
-	})
-	redisClient, err := buildRedisClient(ctx, cfg.Redis, logger)
-	if err != nil {
-		return fail(err)
-	}
-	if redisClient != nil {
-		closeDependencies = closeAll(redisClient.Close, sqlDB.Close)
-	}
 	mailSender, err := buildMailSender(cfg.Mail)
 	if err != nil {
 		return fail(err)
@@ -201,7 +205,7 @@ func buildPublicRuntime(
 		})
 	}
 	if redisClient != nil {
-		// No driver keeps data in Redis yet, so an outage must not stop traffic.
+		// The cache degrades to misses, so an outage must not stop traffic.
 		readinessProbes = append(readinessProbes, redisProbe(redisClient, false))
 	}
 	readiness := httpserver.NewReadinessGate(httpserver.Readiness{

@@ -45,10 +45,6 @@ import (
 var errCMSComposition = errors.New("app: CMS composition failed")
 
 const (
-	defaultCMSCacheEntries  = 2048
-	defaultCMSCacheBytes    = 16 << 20
-	defaultCMSCacheTTL      = time.Minute
-	defaultCMSStaleWindow   = 30 * time.Second
 	defaultPreviewTTL       = 5 * time.Minute
 	defaultScheduleLease    = 2 * time.Minute
 	defaultScheduleAttempts = 5
@@ -86,6 +82,7 @@ func buildCMSRuntime(
 	db *gormdb.DB,
 	cfg config.Config,
 	authorization authorizationRuntime,
+	cacheStore cache.Cache,
 ) (cmsRouteRegistration, error) {
 	if db == nil || authorization.transactions == nil || authorization.auditor == nil ||
 		authorization.accounts == nil || authorization.evaluator == nil {
@@ -93,7 +90,7 @@ func buildCMSRuntime(
 	}
 	transactions := authorization.transactions
 	auditor := cmsAuditAdapter{appender: authorization.auditor}
-	invalidator, err := newCMSCacheInvalidator()
+	invalidator, err := publishingapplication.NewCacheInvalidationService(cacheStore)
 	if err != nil {
 		return cmsRouteRegistration{}, err
 	}
@@ -259,18 +256,6 @@ func buildCMSRuntime(
 		return cmsRouteRegistration{}, err
 	}
 	return registration, nil
-}
-
-func newCMSCacheInvalidator() (*publishingapplication.CacheInvalidationService, error) {
-	memory, err := cache.NewMemory(cache.MemoryOptions{
-		MaxEntries: defaultCMSCacheEntries, MaxBytes: defaultCMSCacheBytes,
-		DefaultTTL: defaultCMSCacheTTL, DefaultStaleIfError: defaultCMSStaleWindow,
-		Now: time.Now,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return publishingapplication.NewCacheInvalidationService(memory)
 }
 
 type mediaRouteRegistration struct {

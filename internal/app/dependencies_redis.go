@@ -16,12 +16,13 @@ import (
 func buildRedisClient(
 	ctx context.Context,
 	cfg config.RedisConfig,
+	app string,
 	logger *slog.Logger,
 ) (*redis.Client, error) {
 	if !cfg.Enabled {
 		return nil, nil
 	}
-	client, err := redis.NewClient(cfg)
+	client, err := redis.NewClient(cfg, app)
 	if err != nil {
 		return nil, err
 	}

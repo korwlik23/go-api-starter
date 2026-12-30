@@ -163,12 +163,16 @@ Off by default. Set `MODULES_ENABLED=feature_flags` and run migrations to turn i
 
 ## Redis (optional)
 
-Off by default; the API needs no Redis. `REDIS_ENABLED=true` opens one shared connection pool.
-No driver keeps data in Redis yet: cache, rate limits and sessions still use memory and the database.
+Off by default; the API needs no Redis. `REDIS_ENABLED=true` opens one shared connection pool, and
+`CACHE_STORE=redis` keeps the public read-model cache there, so an invalidation on one instance reaches
+all of them. Rate limits and sessions still use memory and the database.
 
 - The API starts even when Redis is down and reconnects on its own. A failed check at startup is
   logged as `redis check failed at startup`, with `redis: unavailable` or `redis: authentication rejected`.
-- `/readyz` ignores a Redis outage until a selected driver depends on Redis.
+- A Redis outage never fails a request or `/readyz`: the cache answers with misses and logs
+  `redis cache failed`. Entries that could not be invalidated expire within 90 seconds.
+- Every key starts with `APP_NAME`. Projects that share a Redis need different names.
+- The API invalidates this cache after each change, but no endpoint reads or fills it yet.
 - Settings are checked only when Redis is on. Outside `development` and `test` a real password is required.
 - The connection is not encrypted, so keep Redis on a private network.
 
@@ -178,6 +182,7 @@ No driver keeps data in Redis yet: cache, rate limits and sessions still use mem
 | `REDIS_ADDRESS` | `127.0.0.1:6379` | `host:port` |
 | `REDIS_PASSWORD` | — | Password from environment; required outside development/test |
 | `REDIS_DATABASE` | `0` | Logical database number |
+| `CACHE_STORE` | `memory` | `memory` (one instance) or `redis` (shared, needs `REDIS_ENABLED=true`) |
 
 ## Database profiles
 

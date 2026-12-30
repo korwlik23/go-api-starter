@@ -250,6 +250,9 @@ func Load(lookup LookupFunc) (Config, error) {
 	if cfg.Redis.Database, err = intValue(lookup, "REDIS_DATABASE"); err != nil {
 		return Config{}, err
 	}
+	if cfg.Cache.Store, err = defaultStringValue(lookup, "CACHE_STORE", "memory"); err != nil {
+		return Config{}, err
+	}
 
 	return cfg, nil
 }
