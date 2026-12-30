@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"errors"
+	"os"
 	"time"
 
 	"github.com/korwlik23/go-api-starter/internal/platform/config"
@@ -75,7 +76,7 @@ func openWithFactories(
 
 	db, err := gorm.Open(
 		candidate.dialector,
-		&gorm.Config{DisableAutomaticPing: true},
+		&gorm.Config{DisableAutomaticPing: true, Logger: newQueryLogger(os.Stdout)},
 	)
 	if err != nil {
 		_ = candidate.pool.Close()
