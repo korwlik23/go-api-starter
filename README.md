@@ -161,6 +161,24 @@ Off by default. Set `MODULES_ENABLED=feature_flags` and run migrations to turn i
 | `MEDIA_S3_SECRET_KEY` | — | Required secret from environment |
 | `MEDIA_S3_PATH_STYLE` | `true` | Enables bucket-in-path addressing for MinIO |
 
+## Redis (optional)
+
+Off by default; the API needs no Redis. `REDIS_ENABLED=true` opens one shared connection pool.
+No driver keeps data in Redis yet: cache, rate limits and sessions still use memory and the database.
+
+- The API starts even when Redis is down and reconnects on its own. A failed check at startup is
+  logged as `redis check failed at startup`, with `redis: unavailable` or `redis: authentication rejected`.
+- `/readyz` ignores a Redis outage until a selected driver depends on Redis.
+- Settings are checked only when Redis is on. Outside `development` and `test` a real password is required.
+- The connection is not encrypted, so keep Redis on a private network.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `REDIS_ENABLED` | `false` | Opens the Redis connection |
+| `REDIS_ADDRESS` | `127.0.0.1:6379` | `host:port` |
+| `REDIS_PASSWORD` | — | Password from environment; required outside development/test |
+| `REDIS_DATABASE` | `0` | Logical database number |
+
 ## Database profiles
 
 เลือก config เริ่มต้นจาก `.env.postgres.example`, `.env.mariadb-xampp.example` หรือ

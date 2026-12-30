@@ -68,6 +68,9 @@ func Validate(cfg Config) error {
 	if err := validateRateLimits(cfg); err != nil {
 		return err
 	}
+	if err := validateRedisConfig(cfg.App.Environment, cfg.Redis); err != nil {
+		return err
+	}
 	if err := ValidateAuthAttemptConfig(cfg.Authentication.Attempts); err != nil {
 		return err
 	}

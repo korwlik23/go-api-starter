@@ -32,9 +32,9 @@ func buildPublicRuntime(
 	if err != nil {
 		return nil, nil, database.ErrUnavailable
 	}
-	closeDatabase := sqlDB.Close
+	closeDependencies := sqlDB.Close
 	fail := func(cause error) (HTTPServer, func() error, error) {
-		_ = closeDatabase()
+		_ = closeDependencies()
 		return nil, nil, cause
 	}
 	moduleRegistry, err := Modules()
@@ -147,6 +147,13 @@ func buildPublicRuntime(
 	logger := telemetry.NewLogger(os.Stdout, telemetry.LoggerOptions{
 		Service: cfg.App.Name, Environment: string(cfg.App.Environment), Level: level,
 	})
+	redisClient, err := buildRedisClient(ctx, cfg.Redis, logger)
+	if err != nil {
+		return fail(err)
+	}
+	if redisClient != nil {
+		closeDependencies = closeAll(redisClient.Close, sqlDB.Close)
+	}
 	mailSender, err := buildMailSender(cfg.Mail)
 	if err != nil {
 		return fail(err)
@@ -192,6 +199,10 @@ func buildPublicRuntime(
 			Name: "media_storage", Critical: true,
 			Check: cms.mediaReadiness,
 		})
+	}
+	if redisClient != nil {
+		// No driver keeps data in Redis yet, so an outage must not stop traffic.
+		readinessProbes = append(readinessProbes, redisProbe(redisClient, false))
 	}
 	readiness := httpserver.NewReadinessGate(httpserver.Readiness{
 		Timeout: cfg.Database.ConnectTimeout,
@@ -244,5 +255,5 @@ func buildPublicRuntime(
 		Address: cfg.HTTP.Address, ReadHeaderTimeout: cfg.HTTP.ReadHeaderTimeout,
 		ShutdownTimeout: cfg.HTTP.ShutdownTimeout,
 	}, router, readiness)
-	return server, closeDatabase, nil
+	return server, closeDependencies, nil
 }
