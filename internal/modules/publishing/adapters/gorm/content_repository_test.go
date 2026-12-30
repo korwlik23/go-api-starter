@@ -235,3 +235,29 @@ func contentRepositoryDatabase(t *testing.T) (*gormdb.DB, sqlmock.Sqlmock) {
 	require.NoError(t, err)
 	return db, mock
 }
+
+func TestContentRepositoryGetAcceptsALocaleTag(t *testing.T) {
+	t.Parallel()
+
+	db, mock := contentRepositoryDatabase(t)
+	repository, err := NewContentRepository(db)
+	require.NoError(t, err)
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT id FROM "locales" WHERE tag = $1 LIMIT $2`)).
+		WithArgs("th", 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("018f1f64-7b2a-7c10-8bf2-3c40d5f67586"))
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT content_items.id AS content_id")).
+		WithArgs(
+			"018f1f64-7b2a-7c10-8bf2-3c40d5f67585",
+			"018f1f64-7b2a-7c10-8bf2-3c40d5f67587",
+			"018f1f64-7b2a-7c10-8bf2-3c40d5f67586",
+			1,
+		).
+		WillReturnRows(sqlmock.NewRows([]string{"content_id"}))
+
+	_, err = repository.Get(
+		context.Background(),
+		"018f1f64-7b2a-7c10-8bf2-3c40d5f67585", "018f1f64-7b2a-7c10-8bf2-3c40d5f67587", "th",
+	)
+	require.ErrorIs(t, err, ports.ErrContentNotFound)
+	require.NoError(t, mock.ExpectationsWereMet())
+}

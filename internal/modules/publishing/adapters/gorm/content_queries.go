@@ -60,6 +60,10 @@ func (repository *ContentRepository) Get(ctx context.Context, accountID, content
 	if repository == nil || repository.db == nil || ctx == nil {
 		return ports.ContentDetail{}, ErrInvalidContentRepository
 	}
+	_, localeID, err := repository.resolveLocaleID(ctx, localeID)
+	if err != nil {
+		return ports.ContentDetail{}, err
+	}
 	encodedAccountID, encodedContentID, encodedLocaleID, err := repository.encodeIDs(accountID, contentID, localeID)
 	if err != nil {
 		return ports.ContentDetail{}, ports.ErrContentNotFound
