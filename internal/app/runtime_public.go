@@ -2,11 +2,9 @@ package app
 
 import (
 	"context"
-	"crypto/rand"
 	"fmt"
 	"log/slog"
 	"os"
-	"time"
 
 	operationsgorm "github.com/korwlik23/go-api-starter/internal/modules/operations/adapters/gorm"
 	"github.com/korwlik23/go-api-starter/internal/platform/apidocs"
@@ -14,11 +12,8 @@ import (
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
 	"github.com/korwlik23/go-api-starter/internal/platform/httpserver"
 	platformmiddleware "github.com/korwlik23/go-api-starter/internal/platform/middleware"
-	"github.com/korwlik23/go-api-starter/internal/platform/ratelimit"
 	"github.com/korwlik23/go-api-starter/internal/platform/telemetry"
 )
-
-const maximumRateLimitClients = 10_000
 
 func buildPublicRuntime(
 	ctx context.Context,
@@ -123,38 +118,7 @@ func buildPublicRuntime(
 	if err != nil {
 		return fail(err)
 	}
-	limiter, err := ratelimit.NewLimiter(
-		map[string]ratelimit.Policy{
-			"baseline": {
-				Capacity: cfg.RateLimits.Baseline.Capacity,
-				Window:   cfg.RateLimits.Baseline.Window,
-			},
-			"login": {
-				Capacity: cfg.RateLimits.Login.Capacity,
-				Window:   cfg.RateLimits.Login.Window,
-			},
-			"recovery": {
-				Capacity: cfg.RateLimits.Recovery.Capacity,
-				Window:   cfg.RateLimits.Recovery.Window,
-			},
-			"mfa": {
-				Capacity: cfg.RateLimits.MFA.Capacity,
-				Window:   cfg.RateLimits.MFA.Window,
-			},
-		},
-		ratelimit.Options{
-			Clock:               time.Now,
-			MaxEntriesPerPolicy: maximumRateLimitClients,
-		},
-	)
-	if err != nil {
-		return fail(err)
-	}
-	var clientKeySecret [32]byte
-	if _, err := rand.Read(clientKeySecret[:]); err != nil {
-		return fail(fmt.Errorf("app: client key entropy unavailable"))
-	}
-	clientKey, err := platformmiddleware.NewHMACClientKeyer(clientKeySecret[:])
+	rateLimits, err := buildRateLimiting(cfg, redisClient, logger)
 	if err != nil {
 		return fail(err)
 	}
@@ -166,8 +130,7 @@ func buildPublicRuntime(
 		db,
 		cfg,
 		trustedProxies,
-		limiter,
-		clientKey,
+		rateLimits,
 		logger,
 		mailSender,
 		authorization,
@@ -205,7 +168,8 @@ func buildPublicRuntime(
 		})
 	}
 	if redisClient != nil {
-		// The cache degrades to misses, so an outage must not stop traffic.
+		// The cache degrades to misses and rate limits to per-instance counting,
+		// so an outage must not stop traffic.
 		readinessProbes = append(readinessProbes, redisProbe(redisClient, false))
 	}
 	readiness := httpserver.NewReadinessGate(httpserver.Readiness{

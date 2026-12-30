@@ -164,7 +164,10 @@ type RateLimitConfig struct {
 	Window   time.Duration
 }
 
+// RateLimitsConfig holds the policies and where requests are counted. Only
+// Redis is shared between API instances.
 type RateLimitsConfig struct {
+	Store    string
 	Baseline RateLimitConfig
 	Login    RateLimitConfig
 	Recovery RateLimitConfig

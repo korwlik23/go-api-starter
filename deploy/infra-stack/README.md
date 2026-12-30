@@ -37,6 +37,9 @@ infra env shop-api         # ดู BOOTSTRAP_EMAIL / BOOTSTRAP_PASSWORD → log
 - `MEDIA_STORAGE_DRIVER=s3` + `MEDIA_S3_*` — ถ้าจะเก็บไฟล์ที่ R2/MinIO แทน volume ในเครื่อง
   (volume `data` **ไม่อยู่ใน backup database** ของ InfraStack — ใช้ s3 ถ้าไฟล์สำคัญ)
 
+- `REDIS_ENABLED=true` + `REDIS_PASSWORD` + `RATE_LIMIT_STORE=redis` — เมื่อรัน api มากกว่า 1 ตัว
+  ไม่อย่างนั้นแต่ละตัวนับ rate limit แยกกัน
+
 ## ห้ามเปลี่ยนหลังมีผู้ใช้
 
 `*_KEYS_B64` และ `*_PEPPER` — เปลี่ยนแล้ว session หลุดทั้งหมด และข้อมูล MFA ที่เข้ารหัสไว้อ่านไม่ได้

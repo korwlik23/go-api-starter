@@ -165,12 +165,15 @@ Off by default. Set `MODULES_ENABLED=feature_flags` and run migrations to turn i
 
 Off by default; the API needs no Redis. `REDIS_ENABLED=true` opens one shared connection pool, and
 `CACHE_STORE=redis` keeps the public read-model cache there, so an invalidation on one instance reaches
-all of them. Rate limits and sessions still use memory and the database.
+all of them. `RATE_LIMIT_STORE=redis` counts requests across all instances. Sessions stay in the database.
 
 - The API starts even when Redis is down and reconnects on its own. A failed check at startup is
   logged as `redis check failed at startup`, with `redis: unavailable` or `redis: authentication rejected`.
 - A Redis outage never fails a request or `/readyz`: the cache answers with misses and logs
   `redis cache failed`. Entries that could not be invalidated expire within 90 seconds.
+- During an outage each instance limits requests on its own, retries Redis every 5 seconds and logs
+  `redis rate limit unavailable` once, then `redis rate limit restored`.
+- Client addresses reach Redis only as HMACs. Changing `AUTH_ATTEMPT_FINGERPRINT_KEY` restarts the counters.
 - Every key starts with `APP_NAME`. Projects that share a Redis need different names.
 - The API invalidates this cache after each change, but no endpoint reads or fills it yet.
 - Settings are checked only when Redis is on. Outside `development` and `test` a real password is required.
@@ -183,6 +186,7 @@ all of them. Rate limits and sessions still use memory and the database.
 | `REDIS_PASSWORD` | — | Password from environment; required outside development/test |
 | `REDIS_DATABASE` | `0` | Logical database number |
 | `CACHE_STORE` | `memory` | `memory` (one instance) or `redis` (shared, needs `REDIS_ENABLED=true`) |
+| `RATE_LIMIT_STORE` | `memory` | `memory` (one instance) or `redis` (shared, needs `REDIS_ENABLED=true`) |
 
 ## Database profiles
 

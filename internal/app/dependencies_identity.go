@@ -14,7 +14,6 @@ import (
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
 	"github.com/korwlik23/go-api-starter/internal/platform/mail"
 	platformmiddleware "github.com/korwlik23/go-api-starter/internal/platform/middleware"
-	"github.com/korwlik23/go-api-starter/internal/platform/ratelimit"
 	gormdb "gorm.io/gorm"
 )
 
@@ -50,8 +49,7 @@ func buildIdentityRuntime(
 	db *gormdb.DB,
 	cfg config.Config,
 	trustedProxies config.TrustedProxySet,
-	limiter *ratelimit.Limiter,
-	clientKey platformmiddleware.ClientKeyer,
+	limiting rateLimiting,
 	logger *slog.Logger,
 	mailSender mail.Sender,
 	authorization authorizationRuntime,
@@ -171,8 +169,8 @@ func buildIdentityRuntime(
 		return identityRuntime{}, err
 	}
 	rateLimits, err := identityhttp.NewRateLimits(identityhttp.RateLimitDependencies{
-		Limiter: limiter, TrustedProxies: trustedProxies,
-		ClientKey: clientKey, Logger: logger,
+		Limiter: limiting.limiter, TrustedProxies: trustedProxies,
+		ClientKey: limiting.clientKey, Logger: logger,
 	})
 	if err != nil {
 		return identityRuntime{}, err

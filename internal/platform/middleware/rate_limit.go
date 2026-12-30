@@ -35,12 +35,9 @@ var (
 )
 
 // RateLimitDecider is the behavior required from a request rate limiter.
-type RateLimitDecider interface {
-	Allow(policyName, clientKey string) (ratelimit.Decision, error)
-}
+type RateLimitDecider = ratelimit.Decider
 
-// ClientKeyer converts a canonical client address into an opaque process-local
-// key. Implementations must not return the raw address.
+// ClientKeyer converts a canonical client address into an opaque key. Implementations must not return the raw address.
 type ClientKeyer func(netip.Addr) string
 
 // RateLimitOptions contains the explicit dependencies for RateLimit.
@@ -52,8 +49,8 @@ type RateLimitOptions struct {
 	Logger         *slog.Logger
 }
 
-// NewHMACClientKeyer creates a deterministic opaque keyer from process-scoped
-// secret material. Callers should generate a fresh secret for each process.
+// NewHMACClientKeyer creates a deterministic opaque keyer from secret
+// material. Use a fresh secret per process unless instances share counters.
 func NewHMACClientKeyer(secret []byte) (ClientKeyer, error) {
 	if len(secret) < minClientKeySecretBytes {
 		return nil, errClientKeySecretTooShort

@@ -152,6 +152,25 @@ func TestInfraStackServicesLoadAndValidate(t *testing.T) {
 	}
 }
 
+func TestInfraStackRedisIsOptInFromTheProjectEnv(t *testing.T) {
+	env := projectEnv(t)
+	compose := loadCompose(t)
+	load := func() config.Config {
+		cfg, err := config.Load(lookup(serviceEnv(t, compose.Services["api"], env)))
+		require.NoError(t, err)
+		require.NoError(t, config.Validate(cfg))
+		return cfg
+	}
+	require.False(t, load().Redis.Enabled)
+
+	env["REDIS_ENABLED"], env["REDIS_PASSWORD"] = "true", randomHex(t)
+	env["CACHE_STORE"], env["RATE_LIMIT_STORE"] = "redis", "redis"
+	cfg := load()
+	require.True(t, cfg.Redis.Enabled)
+	require.Equal(t, "redis", cfg.Cache.Store)
+	require.Equal(t, "redis", cfg.RateLimits.Store)
+}
+
 func TestOnlyMigrateServiceHoldsDatabaseOwner(t *testing.T) {
 	env := projectEnv(t)
 	compose := loadCompose(t)

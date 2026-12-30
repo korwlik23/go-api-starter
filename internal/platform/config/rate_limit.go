@@ -40,7 +40,21 @@ func validateRateLimits(cfg Config) error {
 		}
 	}
 
-	return nil
+	return validateRateLimitStore(cfg.RateLimits.Store, cfg.Redis)
+}
+
+func validateRateLimitStore(store string, redis RedisConfig) error {
+	switch store {
+	case "", "memory":
+		return nil
+	case "redis":
+		if !redis.Enabled {
+			return invalidKeyError("RATE_LIMIT_STORE", "redis requires REDIS_ENABLED=true")
+		}
+		return nil
+	default:
+		return invalidKeyError("RATE_LIMIT_STORE", "must be memory or redis")
+	}
 }
 
 func isStricterRateLimit(candidate, baseline RateLimitConfig) bool {
