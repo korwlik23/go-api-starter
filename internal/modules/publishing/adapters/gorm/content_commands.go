@@ -140,6 +140,7 @@ func (repository *ContentRepository) Update(
 	itemResult := db.Table("content_items").
 		Where("account_id = ? AND id = ? AND deleted_at IS NULL", accountID, contentID).
 		Updates(map[string]any{
+			"status":     command.Translation.Status,
 			"version":    gormdb.Expr("version + ?", 1),
 			"updated_at": command.Translation.UpdatedAt,
 		})
