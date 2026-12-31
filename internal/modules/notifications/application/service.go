@@ -6,55 +6,37 @@ import (
 	"strings"
 	"time"
 
-	authapp "github.com/korwlik23/go-api-starter/internal/modules/authorization/application"
-	authdomain "github.com/korwlik23/go-api-starter/internal/modules/authorization/domain"
 	"github.com/korwlik23/go-api-starter/internal/modules/notifications/domain"
 	"github.com/korwlik23/go-api-starter/internal/modules/notifications/ports"
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
 )
 
-var (
-	ErrInvalidService = errors.New("notifications: invalid service")
-	ErrDenied         = errors.New("notifications: permission denied")
-)
+var ErrInvalidService = errors.New("notifications: invalid service")
 
-type PermissionEvaluator interface {
-	Execute(context.Context, authapp.PermissionRequest) (bool, error)
-}
-
+// Service works on the notifications of one user. The route guard checks the
+// permission within the account; every query here is limited to that user.
 type Service struct {
-	evaluator        PermissionEvaluator
-	repository       ports.Repository
-	transactions     database.Transactor
-	now              func() time.Time
-	readPermission   authdomain.PermissionKey
-	managePermission authdomain.PermissionKey
+	repository   ports.Repository
+	transactions database.Transactor
+	now          func() time.Time
 }
 
-func NewService(evaluator PermissionEvaluator, repository ports.Repository, transactions database.Transactor) (*Service, error) {
-	if evaluator == nil || repository == nil {
+func NewService(repository ports.Repository, transactions database.Transactor) (*Service, error) {
+	if repository == nil {
 		return nil, ErrInvalidService
 	}
-	read, err := authdomain.ParsePermissionKey("notifications.inbox.read.own")
-	if err != nil {
-		return nil, ErrInvalidService
-	}
-	manage, err := authdomain.ParsePermissionKey("notifications.inbox.manage.own")
-	if err != nil {
-		return nil, ErrInvalidService
-	}
-	return &Service{evaluator: evaluator, repository: repository, transactions: transactions, now: time.Now, readPermission: read, managePermission: manage}, nil
+	return &Service{repository: repository, transactions: transactions, now: time.Now}, nil
 }
 
 func (service *Service) List(ctx context.Context, actorUserID string, limit int) ([]domain.Notification, error) {
-	if err := service.authorize(ctx, actorUserID, service.readPermission); err != nil {
+	if err := service.check(ctx, actorUserID); err != nil {
 		return nil, err
 	}
 	return service.repository.ListForUser(ctx, actorUserID, limit)
 }
 
 func (service *Service) MarkRead(ctx context.Context, actorUserID, notificationID string) error {
-	if err := service.authorize(ctx, actorUserID, service.managePermission); err != nil {
+	if err := service.check(ctx, actorUserID); err != nil {
 		return err
 	}
 	if err := service.transactionsOr(ctx, func(operationContext context.Context) error {
@@ -73,7 +55,7 @@ func (service *Service) MarkRead(ctx context.Context, actorUserID, notificationI
 }
 
 func (service *Service) MarkAllRead(ctx context.Context, actorUserID string) error {
-	if err := service.authorize(ctx, actorUserID, service.managePermission); err != nil {
+	if err := service.check(ctx, actorUserID); err != nil {
 		return err
 	}
 	now := service.now().UTC()
@@ -92,16 +74,9 @@ func (service *Service) transactionsOr(ctx context.Context, operation func(conte
 	return operation(ctx)
 }
 
-func (service *Service) authorize(ctx context.Context, actorUserID string, permission authdomain.PermissionKey) error {
-	if service == nil || ctx == nil || strings.TrimSpace(actorUserID) == "" {
+func (service *Service) check(ctx context.Context, userID string) error {
+	if service == nil || ctx == nil || strings.TrimSpace(userID) == "" {
 		return ErrInvalidService
-	}
-	allowed, err := service.evaluator.Execute(ctx, authapp.PermissionRequest{UserID: actorUserID, Permission: permission, ResourceID: actorUserID})
-	if err != nil {
-		return err
-	}
-	if !allowed {
-		return ErrDenied
 	}
 	return nil
 }

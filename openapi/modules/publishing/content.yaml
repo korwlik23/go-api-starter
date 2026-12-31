@@ -52,6 +52,7 @@ paths:
         '400': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
         '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
         '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
         '409': {$ref: ../../common/errors.yaml#/components/responses/Conflict}
         '415': {$ref: ../../common/errors.yaml#/components/responses/UnsupportedMediaType}
         '422': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
@@ -183,6 +184,7 @@ paths:
         '400': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
         '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
         '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
         '409': {$ref: ../../common/errors.yaml#/components/responses/Conflict}
         '415': {$ref: ../../common/errors.yaml#/components/responses/UnsupportedMediaType}
         '422': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}

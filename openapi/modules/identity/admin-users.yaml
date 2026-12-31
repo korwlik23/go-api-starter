@@ -208,13 +208,18 @@ components:
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     AdminUserListItem:
-      allOf:
-        - $ref: '#/components/schemas/AdminUserResponse'
-        - type: object
-          required: [membership_count, active_membership_count]
-          properties:
-            membership_count: { type: integer, minimum: 0 }
-            active_membership_count: { type: integer, minimum: 0 }
+      type: object
+      additionalProperties: false
+      required: [id, email, status, authorization_version, created_at, updated_at, membership_count, active_membership_count]
+      properties:
+        id: { type: string, minLength: 1 }
+        email: { type: string, format: email }
+        status: { type: string, enum: [active, disabled] }
+        authorization_version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        membership_count: { type: integer, minimum: 0 }
+        active_membership_count: { type: integer, minimum: 0 }
     AdminUserListResponse:
       type: object
       additionalProperties: false

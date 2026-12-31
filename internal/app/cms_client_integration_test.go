@@ -116,6 +116,7 @@ func (client *cmsClient) send(t *testing.T, request *http.Request, want int, res
 	_, err = content.ReadFrom(response.Body)
 	require.NoError(t, err)
 	require.Equal(t, want, response.StatusCode, "%s %s: %s", request.Method, request.URL.Path, content.String())
+	requireContract(t, request, response, content.Bytes())
 	for _, cookie := range response.Cookies() {
 		client.cookies[cookie.Name] = cookie.Value
 	}

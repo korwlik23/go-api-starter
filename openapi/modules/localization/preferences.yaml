@@ -78,4 +78,5 @@ components:
             minLength: 1
         version:
           type: integer
-          minimum: 1
+          description: Zero until the person saves a preference.
+          minimum: 0

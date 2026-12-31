@@ -10,6 +10,7 @@ import (
 	platformmiddleware "github.com/korwlik23/go-api-starter/internal/platform/middleware"
 	"github.com/korwlik23/go-api-starter/internal/platform/response"
 	"net/http"
+	"time"
 )
 
 type profileService interface {
@@ -32,6 +33,23 @@ type profileUpdateRequest struct {
 	ExpectedVersion int64  `json:"expected_version"`
 }
 
+type profileResponse struct {
+	UserID          string    `json:"user_id"`
+	DisplayName     string    `json:"display_name"`
+	Timezone        string    `json:"timezone"`
+	PreferredLocale string    `json:"preferred_locale"`
+	Version         int64     `json:"version"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+func newProfileResponse(profile identitydomain.Profile) profileResponse {
+	return profileResponse{
+		UserID: profile.UserID, DisplayName: profile.DisplayName, Timezone: profile.Timezone, PreferredLocale: profile.PreferredLocale,
+		Version: profile.Version, CreatedAt: profile.CreatedAt.UTC(), UpdatedAt: profile.UpdatedAt.UTC(),
+	}
+}
+
 func (handler *ProfileHandler) Get(ctx *gin.Context) {
 	user, ok := authenticatedProfileUser(ctx)
 	if !ok {
@@ -43,7 +61,7 @@ func (handler *ProfileHandler) Get(ctx *gin.Context) {
 		return
 	}
 	ctx.Header("Cache-Control", "no-store")
-	ctx.JSON(http.StatusOK, profile)
+	ctx.JSON(http.StatusOK, newProfileResponse(profile))
 }
 func (handler *ProfileHandler) Update(ctx *gin.Context) {
 	user, ok := authenticatedProfileUser(ctx)
@@ -61,7 +79,7 @@ func (handler *ProfileHandler) Update(ctx *gin.Context) {
 		return
 	}
 	ctx.Header("Cache-Control", "no-store")
-	ctx.JSON(http.StatusOK, profile)
+	ctx.JSON(http.StatusOK, newProfileResponse(profile))
 }
 func authenticatedProfileUser(ctx *gin.Context) (string, bool) {
 	session, ok := platformmiddleware.SessionFromContext(ctx.Request.Context())

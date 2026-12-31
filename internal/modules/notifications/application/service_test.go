@@ -5,17 +5,10 @@ import (
 	"testing"
 	"time"
 
-	authapp "github.com/korwlik23/go-api-starter/internal/modules/authorization/application"
 	"github.com/korwlik23/go-api-starter/internal/modules/notifications/domain"
 	"github.com/korwlik23/go-api-starter/internal/modules/notifications/ports"
 	"github.com/stretchr/testify/require"
 )
-
-type evaluatorFake struct{ allowed bool }
-
-func (fake evaluatorFake) Execute(context.Context, authapp.PermissionRequest) (bool, error) {
-	return fake.allowed, nil
-}
 
 type notificationRepositoryFake struct {
 	item   domain.Notification
@@ -46,15 +39,15 @@ func TestServiceMarksOnlyCurrentUsersNotificationRead(t *testing.T) {
 	item, err := domain.New("00000000-0000-0000-0000-000000000001", "00000000-0000-0000-0000-000000000002", "Title", "Body", "info", created)
 	require.NoError(t, err)
 	repository := &notificationRepositoryFake{item: item}
-	service, err := NewService(evaluatorFake{allowed: true}, repository, nil)
+	service, err := NewService(repository, nil)
 	require.NoError(t, err)
 	require.NoError(t, service.MarkRead(context.Background(), item.UserID, item.ID))
 	require.True(t, repository.marked)
 }
 
-func TestServiceDeniesNotificationAccessWithoutPermission(t *testing.T) {
-	service, err := NewService(evaluatorFake{allowed: false}, &notificationRepositoryFake{}, nil)
+func TestServiceRefusesARequestWithoutAUser(t *testing.T) {
+	service, err := NewService(&notificationRepositoryFake{}, nil)
 	require.NoError(t, err)
-	_, err = service.List(context.Background(), "00000000-0000-0000-0000-000000000002", 20)
-	require.ErrorIs(t, err, ErrDenied)
+	_, err = service.List(context.Background(), " ", 20)
+	require.ErrorIs(t, err, ErrInvalidService)
 }

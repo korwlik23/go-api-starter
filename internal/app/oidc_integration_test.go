@@ -20,6 +20,7 @@ import (
 	"github.com/korwlik23/go-api-starter/internal/platform/config"
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
 	"github.com/korwlik23/go-api-starter/internal/platform/databaseid"
+	platformmiddleware "github.com/korwlik23/go-api-starter/internal/platform/middleware"
 	"github.com/korwlik23/go-api-starter/internal/platform/telemetry"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -83,6 +84,7 @@ func startOIDC(t *testing.T) (*cmsClient, string, *oidcRemote, *gorm.DB) {
 	oidc, err := newOIDCRuntime(cfg, configured, remote, authorization, identity, metrics, logger)
 	require.NoError(t, err)
 	router := gin.New()
+	router.Use(platformmiddleware.RequestID(nil))
 	RegisterIdentityRoutes(router.Group("/api/v1"), identity)
 	RegisterOIDCRoutes(router.Group("/api/v1"), oidc, identity)
 	server := httptest.NewServer(router)

@@ -3157,6 +3157,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '415':
@@ -3331,6 +3333,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '415':
@@ -4514,19 +4518,44 @@ components:
         - memberships
       type: object
     AdminUserListItem:
-      allOf:
-        - $ref: '#/components/schemas/AdminUserResponse'
-        - properties:
-            active_membership_count:
-              minimum: 0
-              type: integer
-            membership_count:
-              minimum: 0
-              type: integer
-          required:
-            - membership_count
-            - active_membership_count
-          type: object
+      additionalProperties: false
+      properties:
+        active_membership_count:
+          minimum: 0
+          type: integer
+        authorization_version:
+          minimum: 1
+          type: integer
+        created_at:
+          format: date-time
+          type: string
+        email:
+          format: email
+          type: string
+        id:
+          minLength: 1
+          type: string
+        membership_count:
+          minimum: 0
+          type: integer
+        status:
+          enum:
+            - active
+            - disabled
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - email
+        - status
+        - authorization_version
+        - created_at
+        - updated_at
+        - membership_count
+        - active_membership_count
+      type: object
     AdminUserListResponse:
       additionalProperties: false
       properties:
@@ -5890,7 +5919,8 @@ components:
           type: array
           uniqueItems: true
         version:
-          minimum: 1
+          description: Zero until the person saves a preference.
+          minimum: 0
           type: integer
       required:
         - all_languages

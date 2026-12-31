@@ -10,7 +10,7 @@ func RegisterAuthorizationRoutes(
 	protected := router.Group("")
 	protected.Use(identity.authenticate, identity.csrf)
 	protected.GET(
-		"/account",
+		"/accounts/current",
 		runtime.currentAccountGuard,
 		runtime.currentAccount.Get,
 	)

@@ -19,7 +19,7 @@ func buildNotificationsRuntime(authorization authorizationRuntime) (notification
 	if err != nil {
 		return notificationsRuntime{}, err
 	}
-	service, err := notificationsapp.NewService(authorization.evaluator, repository, authorization.transactions)
+	service, err := notificationsapp.NewService(repository, authorization.transactions)
 	if err != nil {
 		return notificationsRuntime{}, err
 	}

@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	identitydomain "github.com/korwlik23/go-api-starter/internal/modules/identity/domain"
-	notificationsapp "github.com/korwlik23/go-api-starter/internal/modules/notifications/application"
 	notificationsdomain "github.com/korwlik23/go-api-starter/internal/modules/notifications/domain"
+	"github.com/korwlik23/go-api-starter/internal/modules/notifications/ports"
 	"github.com/korwlik23/go-api-starter/internal/platform/middleware"
 	"github.com/korwlik23/go-api-starter/internal/platform/response"
 )
@@ -28,6 +29,26 @@ func NewHandler(service service) (*Handler, error) {
 	return &Handler{service: service}, nil
 }
 
+type notificationResponse struct {
+	ID        string     `json:"id"`
+	UserID    string     `json:"user_id"`
+	Title     string     `json:"title"`
+	Body      string     `json:"body"`
+	Kind      string     `json:"kind"`
+	ReadAt    *time.Time `json:"read_at"`
+	CreatedAt time.Time  `json:"created_at"`
+}
+
+func notificationResponses(items []notificationsdomain.Notification) []notificationResponse {
+	result := make([]notificationResponse, 0, len(items))
+	for _, item := range items {
+		result = append(result, notificationResponse{
+			ID: item.ID, UserID: item.UserID, Title: item.Title, Body: item.Body, Kind: item.Kind, ReadAt: item.ReadAt, CreatedAt: item.CreatedAt.UTC(),
+		})
+	}
+	return result
+}
+
 func (handler *Handler) List(ctx *gin.Context) {
 	userID, ok := authenticatedUserID(ctx)
 	if !ok {
@@ -40,7 +61,7 @@ func (handler *Handler) List(ctx *gin.Context) {
 		return
 	}
 	ctx.Header("Cache-Control", "no-store")
-	ctx.JSON(http.StatusOK, gin.H{"items": items})
+	ctx.JSON(http.StatusOK, gin.H{"items": notificationResponses(items)})
 }
 
 func (handler *Handler) MarkRead(ctx *gin.Context) {
@@ -79,10 +100,7 @@ func authenticatedUserID(ctx *gin.Context) (string, bool) {
 
 func writeServiceError(ctx *gin.Context, err error) {
 	status := http.StatusBadRequest
-	if errors.Is(err, notificationsapp.ErrDenied) {
-		status = http.StatusForbidden
-	}
-	if errors.Is(err, notificationsdomain.ErrInvalidNotification) {
+	if errors.Is(err, ports.ErrNotFound) || errors.Is(err, notificationsdomain.ErrInvalidNotification) {
 		status = http.StatusNotFound
 	}
 	writeProblem(ctx, status, err)
