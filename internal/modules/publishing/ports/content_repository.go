@@ -14,6 +14,7 @@ var (
 	ErrInvalidContentQuery      = errors.New("invalid content query")
 	ErrContentNotFound          = errors.New("content not found")
 	ErrContentConflict          = errors.New("content version conflict")
+	ErrContentAddressTaken      = errors.New("content key or address is already in use")
 )
 
 var contentIDPattern = regexp.MustCompile(

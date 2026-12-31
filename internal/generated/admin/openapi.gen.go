@@ -1734,6 +1734,7 @@ type ContentListResponse struct {
 type ContentMutationRequest struct {
 	Aeo             AEOFields                   `json:"aeo"`
 	Blocks          []Block                     `json:"blocks"`
+	ChangeSummary   *string                     `json:"change_summary,omitempty"`
 	ContentKey      *string                     `json:"content_key,omitempty"`
 	Excerpt         string                      `json:"excerpt"`
 	ExpectedVersion *int                        `json:"expected_version,omitempty"`
@@ -1809,6 +1810,7 @@ type ContentSearchResponse struct {
 type ContentUpdateRequest struct {
 	Aeo             AEOFields                 `json:"aeo"`
 	Blocks          []Block                   `json:"blocks"`
+	ChangeSummary   *string                   `json:"change_summary,omitempty"`
 	ContentKey      *string                   `json:"content_key,omitempty"`
 	Excerpt         string                    `json:"excerpt"`
 	ExpectedVersion int                       `json:"expected_version"`
@@ -3077,6 +3079,7 @@ type ListPublishingPagesParams struct {
 type CreatePublishingPageJSONBody struct {
 	Aeo             AEOFields                        `json:"aeo"`
 	Blocks          []Block                          `json:"blocks"`
+	ChangeSummary   *string                          `json:"change_summary,omitempty"`
 	ContentKey      string                           `json:"content_key"`
 	Excerpt         string                           `json:"excerpt"`
 	ExpectedVersion *int                             `json:"expected_version,omitempty"`
@@ -3110,6 +3113,7 @@ type ListPublishingPostsParams struct {
 type CreatePublishingPostJSONBody struct {
 	Aeo             AEOFields                        `json:"aeo"`
 	Blocks          []Block                          `json:"blocks"`
+	ChangeSummary   *string                          `json:"change_summary,omitempty"`
 	ContentKey      string                           `json:"content_key"`
 	Excerpt         string                           `json:"excerpt"`
 	ExpectedVersion *int                             `json:"expected_version,omitempty"`
@@ -4263,14 +4267,14 @@ type ClientInterface interface {
 	// Corresponds with GET /publishing/content/{content_id}/revisions (the `ListPublishingRevisions` operationId).
 	ListPublishingRevisions(ctx context.Context, contentId openapi_types.UUID, params *ListPublishingRevisionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RollbackPublishingRevisionWithBody Restore a revision into the current content translation.
+	// RollbackPublishingRevisionWithBody Bring back the text of a revision as a draft.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /publishing/content/{content_id}/revisions/{revision_id}/rollback (the `RollbackPublishingRevision` operationId).
 	RollbackPublishingRevisionWithBody(ctx context.Context, contentId openapi_types.UUID, revisionId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RollbackPublishingRevision Restore a revision into the current content translation.
+	// RollbackPublishingRevision Bring back the text of a revision as a draft.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6530,7 +6534,7 @@ func (c *Client) ListPublishingRevisions(ctx context.Context, contentId openapi_
 	return c.Client.Do(req)
 }
 
-// RollbackPublishingRevisionWithBody Restore a revision into the current content translation.
+// RollbackPublishingRevisionWithBody Bring back the text of a revision as a draft.
 //
 // Takes any type of body and a specified content type.
 //
@@ -6547,7 +6551,7 @@ func (c *Client) RollbackPublishingRevisionWithBody(ctx context.Context, content
 	return c.Client.Do(req)
 }
 
-// RollbackPublishingRevision Restore a revision into the current content translation.
+// RollbackPublishingRevision Bring back the text of a revision as a draft.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -13330,14 +13334,14 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /publishing/content/{content_id}/revisions (the `ListPublishingRevisions` operationId).
 	ListPublishingRevisionsWithResponse(ctx context.Context, contentId openapi_types.UUID, params *ListPublishingRevisionsParams, reqEditors ...RequestEditorFn) (*ListPublishingRevisionsResponse, error)
 
-	// RollbackPublishingRevisionWithBodyWithResponse Restore a revision into the current content translation.
+	// RollbackPublishingRevisionWithBodyWithResponse Bring back the text of a revision as a draft.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /publishing/content/{content_id}/revisions/{revision_id}/rollback (the `RollbackPublishingRevision` operationId).
 	RollbackPublishingRevisionWithBodyWithResponse(ctx context.Context, contentId openapi_types.UUID, revisionId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RollbackPublishingRevisionResponse, error)
 
-	// RollbackPublishingRevisionWithResponse Restore a revision into the current content translation.
+	// RollbackPublishingRevisionWithResponse Bring back the text of a revision as a draft.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18766,6 +18770,8 @@ type RollbackPublishingRevisionResponse struct {
 	JSON409 *Conflict
 	// JSON415 the response for an HTTP 415 `application/json` response
 	JSON415 *UnsupportedMediaType
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *BadRequest
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *RollbackPublishingRevisionResponse200Headers
 }
@@ -18803,6 +18809,11 @@ func (r RollbackPublishingRevisionResponse) GetJSON409() *Conflict {
 // GetJSON415 returns the response for an HTTP 415 `application/json` response
 func (r RollbackPublishingRevisionResponse) GetJSON415() *UnsupportedMediaType {
 	return r.JSON415
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r RollbackPublishingRevisionResponse) GetJSON422() *BadRequest {
+	return r.JSON422
 }
 
 // GetBody returns the raw response body bytes
@@ -22674,7 +22685,7 @@ func (c *ClientWithResponses) ListPublishingRevisionsWithResponse(ctx context.Co
 	return ParseListPublishingRevisionsResponse(rsp)
 }
 
-// RollbackPublishingRevisionWithBodyWithResponse Restore a revision into the current content translation.
+// RollbackPublishingRevisionWithBodyWithResponse Bring back the text of a revision as a draft.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -22687,7 +22698,7 @@ func (c *ClientWithResponses) RollbackPublishingRevisionWithBodyWithResponse(ctx
 	return ParseRollbackPublishingRevisionResponse(rsp)
 }
 
-// RollbackPublishingRevisionWithResponse Restore a revision into the current content translation.
+// RollbackPublishingRevisionWithResponse Bring back the text of a revision as a draft.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -27435,6 +27446,13 @@ func ParseRollbackPublishingRevisionResponse(rsp *http.Response) (*RollbackPubli
 			return nil, err
 		}
 		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
 
 	}
 

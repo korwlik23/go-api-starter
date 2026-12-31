@@ -48,7 +48,7 @@ func (repository *ContentRepository) Create(
 		"created_at":  command.Item.CreatedAt,
 		"updated_at":  command.Item.UpdatedAt,
 	}).Error; createErr != nil {
-		return ports.ContentDetail{}, fmt.Errorf("create content item: %w", createErr)
+		return ports.ContentDetail{}, contentWriteError("create content item", createErr)
 	}
 	if createErr := db.Table("content_translations").Create(map[string]any{
 		"id":              translationID,
@@ -71,7 +71,7 @@ func (repository *ContentRepository) Create(
 		"created_at":      command.Translation.CreatedAt,
 		"updated_at":      command.Translation.UpdatedAt,
 	}).Error; createErr != nil {
-		return ports.ContentDetail{}, fmt.Errorf("create content translation: %w", createErr)
+		return ports.ContentDetail{}, contentWriteError("create content translation", createErr)
 	}
 	return repository.Get(ctx, command.Item.AccountID, command.Item.ID, localeCanonical)
 }
@@ -132,7 +132,7 @@ func (repository *ContentRepository) Update(
 			"updated_at":      command.Translation.UpdatedAt,
 		})
 	if result.Error != nil {
-		return ports.ContentDetail{}, fmt.Errorf("update content translation: %w", result.Error)
+		return ports.ContentDetail{}, contentWriteError("update content translation", result.Error)
 	}
 	if result.RowsAffected != 1 {
 		return ports.ContentDetail{}, ports.ErrContentConflict

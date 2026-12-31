@@ -2646,10 +2646,12 @@ paths:
           $ref: '#/components/responses/Conflict'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/BadRequest'
       security:
         - CSRFToken: []
           SessionCookie: []
-      summary: Restore a revision into the current content translation.
+      summary: Bring back the text of a revision as a draft.
       tags:
         - Publishing
       x-required-permission: publishing.revisions.rollback.own
@@ -4592,6 +4594,9 @@ components:
           maxItems: 500
           minItems: 1
           type: array
+        change_summary:
+          maxLength: 1000
+          type: string
         content_key:
           maxLength: 128
           minLength: 1
@@ -4785,6 +4790,9 @@ components:
           maxItems: 500
           minItems: 1
           type: array
+        change_summary:
+          maxLength: 1000
+          type: string
         content_key:
           maxLength: 128
           minLength: 1

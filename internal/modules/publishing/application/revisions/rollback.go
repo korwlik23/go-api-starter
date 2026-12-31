@@ -5,10 +5,11 @@ import (
 	"strings"
 
 	publishingapplication "github.com/korwlik23/go-api-starter/internal/modules/publishing/application"
-	publishingdomain "github.com/korwlik23/go-api-starter/internal/modules/publishing/domain"
 	"github.com/korwlik23/go-api-starter/internal/modules/publishing/ports"
 )
 
+// Rollback brings back the text of a revision as a draft. Making it public again
+// needs the publish permission, like any other edit.
 func (service *Service) Rollback(
 	ctx context.Context,
 	input RollbackInput,
@@ -51,23 +52,6 @@ func (service *Service) Rollback(
 	if detail.TranslationVersion != input.ExpectedVersion+1 {
 		return RollbackResult{}, ports.ErrRevisionConflict
 	}
-	raw, hash, err := encodeSnapshot(snapshot)
-	if err != nil {
-		return RollbackResult{}, err
-	}
-	newRevisionID, err := service.dependencies.NewID()
-	if err != nil {
-		return RollbackResult{}, err
-	}
-	revision, err := publishingdomain.NewRevision(publishingdomain.RevisionInput{
-		ID: newRevisionID, ContentID: input.ContentID, TranslationID: input.TranslationID,
-		AuthorID: input.ActorUserID, SnapshotHash: hash,
-		ChangeSummary: input.ChangeSummary, SourceVersion: input.ExpectedVersion + 1,
-		CreatedAt: now,
-	})
-	if err != nil {
-		return RollbackResult{}, ErrInvalidRevisionService
-	}
 	operation := func(operationContext context.Context) error {
 		restored, restoreErr := service.dependencies.Repository.RestoreContent(
 			operationContext,
@@ -81,10 +65,8 @@ func (service *Service) Rollback(
 			return restoreErr
 		}
 		result.Content = restored
-		if err := service.dependencies.Repository.Create(
-			operationContext,
-			ports.CreateRevisionCommand{AccountID: input.AccountID, Revision: revision, Snapshot: raw},
-		); err != nil {
+		revision, err := service.record(operationContext, restored, input.ActorUserID, input.ChangeSummary, now)
+		if err != nil {
 			return err
 		}
 		if err := publishingapplication.PublishStatusChange(
@@ -103,14 +85,14 @@ func (service *Service) Rollback(
 					ActorUserID: input.ActorUserID, AccountID: input.AccountID,
 					RequestID: input.RequestID, Action: "publishing.revision.rolled_back",
 					ContentID: input.ContentID, TranslationID: input.TranslationID,
-					RevisionID: revision.ID, Version: revision.SourceVersion,
+					RevisionID: revision.Revision.ID, Version: revision.Revision.SourceVersion,
 					Data: map[string]any{"source_revision_id": source.Revision.ID, "source_version": source.Revision.SourceVersion},
 				},
 			); err != nil {
 				return err
 			}
 		}
-		result.Revision = ports.RevisionView{AccountID: input.AccountID, Revision: revision, Snapshot: raw}
+		result.Revision = revision
 		return nil
 	}
 	resultErr = service.runMutation(ctx, operation)

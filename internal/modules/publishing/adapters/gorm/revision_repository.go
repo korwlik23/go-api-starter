@@ -267,7 +267,7 @@ func (repository *RevisionRepository) RestoreContent(
 		"version": command.ExpectedVersion + 1, "updated_at": updatedAt,
 	})
 	if translationResult.Error != nil {
-		return ports.ContentDetail{}, fmt.Errorf("restore content translation: %w", translationResult.Error)
+		return ports.ContentDetail{}, contentWriteError("restore content translation", translationResult.Error)
 	}
 	if translationResult.RowsAffected != 1 {
 		return ports.ContentDetail{}, ports.ErrRevisionConflict

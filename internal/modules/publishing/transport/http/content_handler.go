@@ -93,6 +93,7 @@ type contentMutationRequest struct {
 	GEO             contentGeoRequest        `json:"geo"`
 	AEO             contentAEORequest        `json:"aeo"`
 	ExpectedVersion int64                    `json:"expected_version"`
+	ChangeSummary   string                   `json:"change_summary"`
 }
 
 type contentResponse struct {
@@ -160,6 +161,7 @@ func (handler *ContentHandler) create(ctx *gin.Context, forcedKind *publishingdo
 		Kind:      publishingdomain.Kind(request.Kind), ContentKey: request.ContentKey,
 		Locale: request.Locale, Slug: request.Slug, Path: request.Path,
 		Title: request.Title, Excerpt: request.Excerpt, Blocks: request.Blocks,
+		ChangeSummary: request.ChangeSummary,
 		SEO: publishingdomain.SEOFields{
 			Title: request.SEO.Title, Description: request.SEO.Description,
 			CanonicalURL: request.SEO.CanonicalURL, Robots: request.SEO.Robots,
@@ -194,6 +196,7 @@ func (handler *ContentHandler) Update(ctx *gin.Context) {
 		ContentID: contentIDParam(ctx), TranslationID: request.TranslationID,
 		Locale: request.Locale, Slug: request.Slug, Path: request.Path,
 		Title: request.Title, Excerpt: request.Excerpt, Blocks: request.Blocks,
+		ChangeSummary:   request.ChangeSummary,
 		ExpectedVersion: request.ExpectedVersion,
 		SEO: publishingdomain.SEOFields{
 			Title: request.SEO.Title, Description: request.SEO.Description,
@@ -421,9 +424,14 @@ func toContentResponse(detail ports.ContentDetail) contentResponse {
 	}
 }
 
+const contentAddressTakenMessage = "Another content already uses this key or address."
+
 func writeContentMutationError(ctx *gin.Context, err error) {
 	status := nethttp.StatusUnprocessableEntity
 	switch {
+	case errors.Is(err, ports.ErrContentAddressTaken):
+		writeContentProblemCode(ctx, nethttp.StatusConflict, "content_address_taken", contentAddressTakenMessage, nil)
+		return
 	case errors.Is(err, ports.ErrContentConflict):
 		status = nethttp.StatusConflict
 	case errors.Is(err, ports.ErrContentNotFound):

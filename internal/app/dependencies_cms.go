@@ -102,9 +102,20 @@ func buildCMSRuntime(
 	if err != nil {
 		return cmsRouteRegistration{}, err
 	}
+	revisionRepository, err := publishinggorm.NewRevisionRepositoryWithDependencies(db, transactions)
+	if err != nil {
+		return cmsRouteRegistration{}, err
+	}
+	revisionService, err := revisionsapp.NewService(revisionsapp.RevisionDependencies{
+		Repository: revisionRepository, Content: contentRepository, Transactions: transactions,
+		Auditor: auditor, Events: publisher, NewID: newRuntimeID, Now: time.Now,
+	})
+	if err != nil {
+		return cmsRouteRegistration{}, err
+	}
 	contentMutations, err := contentapp.NewContentMutations(contentapp.ContentMutationDependencies{
 		Repository: contentRepository, Transactions: transactions, Auditor: auditor,
-		Events: publisher, States: contentRepository,
+		Events: publisher, States: contentRepository, History: revisionService,
 		NewID: newRuntimeID, Now: time.Now,
 	})
 	if err != nil {
@@ -154,17 +165,6 @@ func buildCMSRuntime(
 		return cmsRouteRegistration{}, err
 	}
 
-	revisionRepository, err := publishinggorm.NewRevisionRepositoryWithDependencies(db, transactions)
-	if err != nil {
-		return cmsRouteRegistration{}, err
-	}
-	revisionService, err := revisionsapp.NewService(revisionsapp.RevisionDependencies{
-		Repository: revisionRepository, Content: contentRepository, Transactions: transactions,
-		Auditor: auditor, Events: publisher, NewID: newRuntimeID, Now: time.Now,
-	})
-	if err != nil {
-		return cmsRouteRegistration{}, err
-	}
 	revisionHandler, err := publishinghttp.NewRevisionHandler(revisionService, revisionService, authorization.accounts)
 	if err != nil {
 		return cmsRouteRegistration{}, err

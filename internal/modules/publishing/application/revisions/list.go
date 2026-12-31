@@ -21,14 +21,6 @@ func (service *Service) List(
 	if err := ports.ValidateRevisionListQuery(query); err != nil {
 		return ports.RevisionPage{}, err
 	}
-	page, err := service.dependencies.Repository.List(ctx, query)
-	if err != nil {
-		return ports.RevisionPage{}, err
-	}
-	for index := range page.Items {
-		if _, err := decodeSnapshot(page.Items[index].Snapshot, page.Items[index].Revision.SnapshotHash); err != nil {
-			return ports.RevisionPage{}, err
-		}
-	}
-	return page, nil
+	// One damaged snapshot must not hide the others; it is refused when it is used.
+	return service.dependencies.Repository.List(ctx, query)
 }

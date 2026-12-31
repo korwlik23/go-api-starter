@@ -227,6 +227,10 @@ func revisionResponseFromView(view ports.RevisionView) revisionResponse {
 
 func writeRevisionError(ctx *gin.Context, err error, message string) {
 	switch {
+	case errors.Is(err, ports.ErrContentAddressTaken):
+		writeRevisionProblem(ctx, http.StatusConflict, "content_address_taken", contentAddressTakenMessage, nil)
+	case errors.Is(err, revisionsapp.ErrInvalidRevisionSnapshot), errors.Is(err, revisionsapp.ErrRevisionSnapshotMismatch):
+		writeRevisionProblem(ctx, http.StatusUnprocessableEntity, "revision_damaged", "The revision is damaged and cannot be restored.", nil)
 	case errors.Is(err, ports.ErrRevisionConflict), errors.Is(err, ports.ErrContentConflict):
 		writeRevisionProblem(ctx, http.StatusConflict, "content_version_conflict", "The content changed before the revision operation completed.", nil)
 	case errors.Is(err, ports.ErrRevisionNotFound), errors.Is(err, ports.ErrContentNotFound):

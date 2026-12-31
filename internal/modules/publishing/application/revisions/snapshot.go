@@ -15,7 +15,8 @@ import (
 	"github.com/korwlik23/go-api-starter/internal/modules/publishing/ports"
 )
 
-const maxRevisionSnapshotBytes = 1 << 20
+// Room for the largest content request after JSON escaping.
+const maxRevisionSnapshotBytes = 16 << 20
 
 var (
 	ErrInvalidRevisionSnapshot  = errors.New("publishing: invalid revision snapshot")
@@ -86,12 +87,17 @@ func snapshotDetail(snapshot Snapshot, current ports.ContentDetail, updatedAt ti
 	}
 	current.GEO = publishingdomain.GEOFields{Region: snapshot.GEO.Region, Locality: snapshot.GEO.Locality}
 	current.AEO = publishingdomain.AEOFields{Question: snapshot.AEO.Question, Answer: snapshot.AEO.Answer}
-	current.ContentStatus = snapshot.Status
-	current.TranslationStatus = snapshot.Status
+	current.ContentStatus = publishingdomain.StatusDraft
+	current.TranslationStatus = publishingdomain.StatusDraft
 	current.ContentVersion++
 	current.TranslationVersion++
 	current.UpdatedAt = updatedAt.UTC()
 	return current
+}
+
+// Seal returns the stored form of a snapshot and the hash that protects it.
+func Seal(snapshot Snapshot) ([]byte, string, error) {
+	return encodeSnapshot(snapshot)
 }
 
 func encodeSnapshot(snapshot Snapshot) ([]byte, string, error) {

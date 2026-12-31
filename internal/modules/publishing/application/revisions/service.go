@@ -50,17 +50,6 @@ func NewService(dependencies RevisionDependencies) (*Service, error) {
 	return &Service{dependencies: dependencies}, nil
 }
 
-type CreateInput struct {
-	AccountID     string
-	ActorUserID   string
-	RequestID     string
-	ContentID     string
-	TranslationID string
-	ChangeSummary string
-	SourceVersion int64
-	Snapshot      Snapshot
-}
-
 type ListInput struct {
 	AccountID     string
 	ContentID     string

@@ -41,7 +41,7 @@ paths:
   /publishing/content/{content_id}/revisions/{revision_id}/rollback:
     post:
       tags: [Publishing]
-      summary: Restore a revision into the current content translation.
+      summary: Bring back the text of a revision as a draft.
       operationId: rollbackPublishingRevision
       x-surfaces: [admin]
       x-required-permission: publishing.revisions.rollback.own
@@ -76,6 +76,7 @@ paths:
         '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
         '409': {$ref: ../../common/errors.yaml#/components/responses/Conflict}
         '415': {$ref: ../../common/errors.yaml#/components/responses/UnsupportedMediaType}
+        '422': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
 components:
   schemas:
     RevisionListResponse:

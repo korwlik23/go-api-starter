@@ -337,6 +337,7 @@ components:
         geo: {$ref: '#/components/schemas/GEOFields'}
         aeo: {$ref: '#/components/schemas/AEOFields'}
         expected_version: {type: integer, minimum: 1}
+        change_summary: {type: string, maxLength: 1000}
     ContentUpdateRequest:
       type: object
       additionalProperties: false
@@ -359,6 +360,7 @@ components:
         geo: {$ref: '#/components/schemas/GEOFields'}
         aeo: {$ref: '#/components/schemas/AEOFields'}
         expected_version: {type: integer, minimum: 1}
+        change_summary: {type: string, maxLength: 1000}
     ContentDeleteRequest:
       type: object
       additionalProperties: false

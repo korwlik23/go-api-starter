@@ -3,6 +3,7 @@ package content
 import (
 	"context"
 	"strings"
+	"unicode/utf8"
 
 	publishingdomain "github.com/korwlik23/go-api-starter/internal/modules/publishing/domain"
 	"github.com/korwlik23/go-api-starter/internal/modules/publishing/ports"
@@ -15,7 +16,8 @@ func (service *ContentMutations) Create(
 	if service == nil || ctx == nil ||
 		strings.TrimSpace(input.AccountID) == "" ||
 		strings.TrimSpace(input.ActorUserID) == "" ||
-		strings.TrimSpace(input.RequestID) == "" {
+		strings.TrimSpace(input.RequestID) == "" ||
+		utf8.RuneCountInString(input.ChangeSummary) > maxChangeSummary {
 		return ports.ContentDetail{}, ErrInvalidContentMutation
 	}
 	now := service.dependencies.Now().UTC()
@@ -62,6 +64,9 @@ func (service *ContentMutations) Create(
 			ports.CreateContentCommand{Item: item, Translation: translation},
 		)
 		if err != nil {
+			return err
+		}
+		if err := service.recordSaved(operationContext, result, input.ActorUserID, input.ChangeSummary); err != nil {
 			return err
 		}
 		return service.dependencies.Auditor.RecordContentChange(

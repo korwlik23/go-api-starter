@@ -3,6 +3,7 @@ package content
 import (
 	"context"
 	"strings"
+	"unicode/utf8"
 
 	publishingapplication "github.com/korwlik23/go-api-starter/internal/modules/publishing/application"
 	publishingdomain "github.com/korwlik23/go-api-starter/internal/modules/publishing/domain"
@@ -19,7 +20,7 @@ func (service *ContentMutations) Update(
 		strings.TrimSpace(input.RequestID) == "" ||
 		strings.TrimSpace(input.ContentID) == "" ||
 		strings.TrimSpace(input.TranslationID) == "" ||
-		input.ExpectedVersion < 1 {
+		input.ExpectedVersion < 1 || utf8.RuneCountInString(input.ChangeSummary) > maxChangeSummary {
 		return ports.ContentDetail{}, ErrInvalidContentMutation
 	}
 	now := service.dependencies.Now().UTC()
@@ -48,6 +49,13 @@ func (service *ContentMutations) Update(
 		if err != nil {
 			return err
 		}
+		if service.dependencies.History != nil {
+			if err := service.dependencies.History.RecordBefore(
+				operationContext, input.AccountID, input.ContentID, input.TranslationID, previous.LocaleID, input.ActorUserID,
+			); err != nil {
+				return err
+			}
+		}
 		result, err = service.dependencies.Repository.Update(
 			operationContext,
 			ports.UpdateContentCommand{
@@ -70,6 +78,9 @@ func (service *ContentMutations) Update(
 				From: previous.Status, To: translation.Status,
 			},
 		); err != nil {
+			return err
+		}
+		if err := service.recordSaved(operationContext, result, input.ActorUserID, input.ChangeSummary); err != nil {
 			return err
 		}
 		return service.dependencies.Auditor.RecordContentChange(

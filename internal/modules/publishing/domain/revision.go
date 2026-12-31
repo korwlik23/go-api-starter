@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 var (
@@ -40,7 +41,7 @@ func NewRevision(input RevisionInput) (Revision, error) {
 		!validIdentity(input.TranslationID) ||
 		!validIdentity(input.AuthorID) ||
 		!revisionHashPattern.MatchString(input.SnapshotHash) ||
-		len(input.ChangeSummary) > 1000 ||
+		utf8.RuneCountInString(input.ChangeSummary) > 1000 ||
 		input.SourceVersion <= 0 || input.CreatedAt.IsZero() {
 		return Revision{}, ErrInvalidRevision
 	}

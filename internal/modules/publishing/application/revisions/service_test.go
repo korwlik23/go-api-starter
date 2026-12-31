@@ -18,31 +18,6 @@ const (
 	revisionLocaleID      = "018f1f64-7b2a-7c10-8bf2-3c40d5f67583"
 )
 
-func TestM3A6CreateRevisionStoresHashedImmutableSnapshot(t *testing.T) {
-	t.Parallel()
-
-	repository := &revisionRepositoryFake{}
-	service, err := NewService(RevisionDependencies{
-		Repository: repository,
-		Content:    &revisionContentRepositoryFake{},
-		Auditor:    &revisionAuditorFake{},
-		NewID:      sequenceRevisionID,
-		Now:        fixedRevisionNow,
-	})
-	require.NoError(t, err)
-
-	view, err := service.Create(context.Background(), CreateInput{
-		AccountID: revisionAccountID, ActorUserID: revisionLocaleID,
-		RequestID: "revision-create", ContentID: revisionContentID,
-		TranslationID: revisionTranslationID, SourceVersion: 2,
-		Snapshot: validRevisionSnapshot(),
-	})
-	require.NoError(t, err)
-	require.NotEmpty(t, repository.created.Snapshot)
-	require.Len(t, view.Revision.SnapshotHash, 64)
-	require.Equal(t, view.Revision.SnapshotHash, repository.created.Revision.SnapshotHash)
-}
-
 func TestM3A6CompareReturnsDeterministicFieldChanges(t *testing.T) {
 	t.Parallel()
 
@@ -139,6 +114,7 @@ type revisionRepositoryFake struct {
 	created  ports.CreateRevisionCommand
 	views    map[string]ports.RevisionView
 	restored ports.ContentDetail
+	listed   []ports.RevisionView
 }
 
 func (repository *revisionRepositoryFake) Create(_ context.Context, command ports.CreateRevisionCommand) error {
@@ -151,7 +127,7 @@ func (repository *revisionRepositoryFake) Create(_ context.Context, command port
 }
 
 func (repository *revisionRepositoryFake) List(_ context.Context, _ ports.RevisionListQuery) (ports.RevisionPage, error) {
-	return ports.RevisionPage{}, nil
+	return ports.RevisionPage{Items: repository.listed}, nil
 }
 
 func (repository *revisionRepositoryFake) Get(_ context.Context, _, _, revisionID string) (ports.RevisionView, error) {

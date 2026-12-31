@@ -28,6 +28,7 @@ type cmsContent struct {
 	ContentID          string `json:"content_id"`
 	TranslationID      string `json:"translation_id"`
 	LocaleID           string `json:"locale_id"`
+	Title              string `json:"title"`
 	ContentStatus      string `json:"content_status"`
 	TranslationStatus  string `json:"translation_status"`
 	TranslationVersion int64  `json:"translation_version"`
@@ -69,7 +70,7 @@ func startCMS(t *testing.T, modules ...string) (*cmsClient, *gorm.DB) {
 	overrides["PUBLIC_ACCOUNT_ID"] = account.ID.String()
 	clean := func() {
 		for _, table := range []string{
-			"publication_schedules", "workflow_events", "content_translations", "content_items", "outbox_events",
+			"publishing_preview_tokens", "content_revisions", "publication_schedules", "workflow_events", "content_translations", "content_items", "outbox_events",
 		} {
 			require.NoError(t, db.Exec("DELETE FROM "+table).Error)
 		}

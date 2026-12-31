@@ -2,11 +2,12 @@ package seed
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"time"
+
+	revisionsapp "github.com/korwlik23/go-api-starter/internal/modules/publishing/application/revisions"
+	publishingdomain "github.com/korwlik23/go-api-starter/internal/modules/publishing/domain"
 )
 
 type contentFixture struct {
@@ -77,7 +78,7 @@ func (s *store) seedContent(
 				return err
 			}
 			if status == "published" || item.Key == "about" {
-				if err := s.seedRevision(ctx, seed, item.Key, tag, contentIDs[item.Key], translationID, userIDs["author"], title, blocks); err != nil {
+				if err := s.seedRevision(ctx, seed, item.Key, tag, contentIDs[item.Key], translationID, userIDs["author"], seededSnapshot(item, tag, status, localeIDs[tag])); err != nil {
 					return err
 				}
 			}
@@ -164,17 +165,19 @@ func contentPath(key, tag string) string {
 	return "/" + tag + "/" + key
 }
 
-func (s *store) seedRevision(ctx context.Context, seed Config, key, tag, contentID, translationID, authorID, title string, blocks []byte) error {
+func (s *store) seedRevision(ctx context.Context, seed Config, key, tag, contentID, translationID, authorID string, snapshot revisionsapp.Snapshot) error {
 	if authorID == "" {
 		authorID = s.ids.OwnerUser
 	}
-	hash := sha256.Sum256([]byte(key + ":" + tag + ":v1"))
-	snapshot := json.RawMessage(fmt.Sprintf(`{"title":%q,"blocks":%s}`, title, blocks))
+	raw, hash, err := revisionsapp.Seal(snapshot)
+	if err != nil {
+		return fmt.Errorf("seal seeded revision %s:%s: %w", key, tag, err)
+	}
 	return s.ensure(ctx, "content_revisions", map[string]any{
 		"account_id": seed.AccountID, "content_id": contentID, "translation_id": translationID, "source_version": int64(1),
 	}, map[string]any{
 		"id": s.ids.Revision(key, tag), "account_id": seed.AccountID, "content_id": contentID, "translation_id": translationID, "author_id": authorID,
-		"snapshot_hash": hex.EncodeToString(hash[:]), "change_summary": "Initial local seed snapshot", "source_version": int64(1), "snapshot": snapshot,
+		"snapshot_hash": hash, "change_summary": "Initial local seed snapshot", "source_version": int64(1), "snapshot": json.RawMessage(raw),
 	})
 }
 
@@ -229,4 +232,17 @@ func (s *store) seedSchedules(ctx context.Context, seed Config, translationID st
 		"id": s.ids.Record("schedule", "release-notes"), "account_id": seed.AccountID, "translation_id": translationID, "publish_at": time.Date(2030, 1, 1, 9, 0, 0, 0, time.UTC),
 		"expected_version": int64(1), "idempotency_key": "seed-release-notes", "state": "pending", "attempts": 0, "failure_reason": "",
 	})
+}
+
+func seededSnapshot(item contentFixture, tag, status, localeID string) revisionsapp.Snapshot {
+	title := contentTitle(item.Key, tag)
+	return revisionsapp.Snapshot{
+		Kind: publishingdomain.Kind(item.Kind), ContentKey: item.Key, LocaleID: localeID,
+		Slug: contentSlug(item.Key, tag), Path: contentPath(item.Key, tag), Title: title, Excerpt: contentExcerpt(item.Key, tag),
+		Blocks: []publishingdomain.Block{{Type: publishingdomain.BlockText, Data: map[string]any{"text": contentBody(item.Key, tag)}}},
+		SEO:    revisionsapp.SnapshotSEO{Title: title + " | Go Starter", Description: contentSEODescription(item.Key, tag)},
+		GEO:    revisionsapp.SnapshotGEO{Region: "Bangkok", Locality: "Bangkok"},
+		AEO:    revisionsapp.SnapshotAEO{Question: "What is this page?", Answer: "A local Go starter demo page."},
+		Status: publishingdomain.Status(status),
+	}
 }
