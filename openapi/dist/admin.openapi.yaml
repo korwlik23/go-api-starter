@@ -1490,6 +1490,189 @@ paths:
       tags:
         - Feature flags
       x-required-permission: feature_flags.flags.manage.system
+  /import-export/exports:
+    get:
+      description: Available only when MODULES_ENABLED includes import_export.
+      operationId: listExports
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferListResponse'
+          description: Exports, newest first.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - SessionCookie: []
+      summary: List the exports of the last day.
+      tags:
+        - ImportExport
+      x-required-permission: import_export.bundles.export.system
+    post:
+      description: Runs in the background. The caller also needs the read permission of every section. Files, accounts, sessions, API keys and secrets are never part of an export.
+      operationId: startExport
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+          description: The queued export.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Start an export of content and settings.
+      tags:
+        - ImportExport
+      x-required-permission: import_export.bundles.export.system
+  /import-export/exports/{transfer_id}/bundle:
+    get:
+      operationId: downloadExport
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferBundle'
+          description: The bundle as a JSON file.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      security:
+        - SessionCookie: []
+      summary: Download a finished export.
+      tags:
+        - ImportExport
+      x-required-permission: import_export.bundles.export.system
+    parameters:
+      - $ref: '#/components/parameters/TransferID'
+  /import-export/imports:
+    get:
+      operationId: listImports
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferListResponse'
+          description: Imports, newest first, without their reports.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - SessionCookie: []
+      summary: List the imports of the last day.
+      tags:
+        - ImportExport
+      x-required-permission: import_export.bundles.import.system
+    post:
+      description: Changes nothing until the import is confirmed. At most 8 MiB and 5000 entries. The caller also needs the write permission of every section in the bundle.
+      operationId: reviewImport
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferBundle'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportTransfer'
+          description: The import with its report.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/BadRequest'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Check a bundle and report what an import would do.
+      tags:
+        - ImportExport
+      x-required-permission: import_export.bundles.import.system
+  /import-export/imports/{transfer_id}:
+    get:
+      operationId: getImport
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportTransfer'
+          description: The report says what will happen until the import is done, then what happened.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security:
+        - SessionCookie: []
+      summary: Get an import with its report.
+      tags:
+        - ImportExport
+      x-required-permission: import_export.bundles.import.system
+    parameters:
+      - $ref: '#/components/parameters/TransferID'
+  /import-export/imports/{transfer_id}/confirm:
+    parameters:
+      - $ref: '#/components/parameters/TransferID'
+    post:
+      description: Runs in the background, one transaction per entry. Content always arrives as a draft. Nothing is deleted.
+      operationId: confirmImport
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportConfirmRequest'
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportTransfer'
+          description: The queued import.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Run a reviewed import.
+      tags:
+        - ImportExport
+      x-required-permission: import_export.bundles.import.system
   /locales:
     get:
       operationId: listLocales
@@ -3784,6 +3967,13 @@ components:
         maxLength: 100
         minLength: 2
         type: string
+    TransferID:
+      in: path
+      name: transfer_id
+      required: true
+      schema:
+        format: uuid
+        type: string
     WebhookID:
       in: path
       name: webhook_id
@@ -5124,6 +5314,58 @@ components:
       required:
         - region
         - locality
+      type: object
+    ImportConfirmRequest:
+      additionalProperties: false
+      properties:
+        overwrite:
+          description: False keeps entries that exist. True replaces their values.
+          type: boolean
+      required:
+        - overwrite
+      type: object
+    ImportTransfer:
+      additionalProperties: false
+      properties:
+        checksum:
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        expires_at:
+          format: date-time
+          type: string
+        failure:
+          type: string
+        id:
+          format: uuid
+          type: string
+        overwrite:
+          type: boolean
+        report:
+          items:
+            $ref: '#/components/schemas/TransferReportItem'
+          type: array
+        status:
+          $ref: '#/components/schemas/TransferStatus'
+        totals:
+          additionalProperties:
+            type: integer
+          type: object
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - status
+        - overwrite
+        - checksum
+        - failure
+        - totals
+        - created_at
+        - updated_at
+        - expires_at
+        - report
       type: object
     JobEnqueueRequest:
       additionalProperties: false
@@ -6841,6 +7083,132 @@ components:
         - user_id
         - expected_version
       type: object
+    Transfer:
+      additionalProperties: false
+      properties:
+        checksum:
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        expires_at:
+          format: date-time
+          type: string
+        failure:
+          description: Empty, too_large or unavailable.
+          type: string
+        id:
+          format: uuid
+          type: string
+        overwrite:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/TransferStatus'
+        totals:
+          additionalProperties:
+            type: integer
+          description: Number of report entries by outcome.
+          type: object
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - status
+        - overwrite
+        - checksum
+        - failure
+        - totals
+        - created_at
+        - updated_at
+        - expires_at
+      type: object
+    TransferBundle:
+      additionalProperties: false
+      properties:
+        checksum:
+          type: string
+        data:
+          additionalProperties: true
+          type: object
+        exported_at:
+          format: date-time
+          type: string
+        format:
+          enum:
+            - go-starter-bundle
+          type: string
+        version:
+          enum:
+            - 1
+          type: integer
+      required:
+        - format
+        - version
+        - exported_at
+        - checksum
+        - data
+      type: object
+    TransferListResponse:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/Transfer'
+          type: array
+      required:
+        - items
+      type: object
+    TransferReportItem:
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+        note:
+          enum:
+            - invalid
+            - unknown_section
+            - locale_missing
+            - address_taken
+            - kind_differs
+            - file_needed
+            - goes_offline
+            - images_missing
+            - changed_meanwhile
+            - denied
+          type: string
+        outcome:
+          enum:
+            - create
+            - unchanged
+            - conflict
+            - overwritten
+            - blocked
+          type: string
+        section:
+          enum:
+            - taxonomies
+            - content
+            - menus
+            - redirects
+            - seo_defaults
+            - settings
+            - media
+            - other
+          type: string
+      required:
+        - section
+        - key
+        - outcome
+      type: object
+    TransferStatus:
+      enum:
+        - reviewed
+        - queued
+        - running
+        - done
+        - failed
+      type: string
     TranslationCatalogResponse:
       additionalProperties: false
       properties:

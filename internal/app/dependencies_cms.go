@@ -233,6 +233,9 @@ func buildCMSRuntime(
 	}
 
 	registration := cmsRouteRegistration{
+		transferable: transferableCMS{
+			content: contentRepository, mutations: contentMutations, menus: menuService, redirects: redirectService, seo: settingsService,
+		},
 		publishing: publishinghttp.RouteHandlers{
 			Content: contentHandler, Revisions: revisionHandler, Workflow: workflowHandler,
 			Schedules: scheduleHandler, Preview: previewHandler,

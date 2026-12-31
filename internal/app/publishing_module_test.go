@@ -106,7 +106,7 @@ func TestM3A1PublishingModuleCanBeDisabledWithoutRuntimeSurface(t *testing.T) {
 	require.NoError(t, err)
 	enabled := make(map[string]bool)
 	for _, manifest := range registry.Ordered() {
-		enabled[manifest.ID] = manifest.ID != "publishing" && manifest.ID != "discoverability" && manifest.ID != "search"
+		enabled[manifest.ID] = manifest.ID != "publishing" && manifest.ID != "discoverability" && manifest.ID != "search" && manifest.ID != "import_export"
 	}
 
 	projection, err := modular.ProjectState(registry, enabled)

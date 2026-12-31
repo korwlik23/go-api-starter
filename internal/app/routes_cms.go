@@ -22,6 +22,7 @@ type cmsRouteRegistration struct {
 	uploads        *mediahttp.UploadHandler
 	assets         *mediahttp.AssetHandler
 	publicImages   *mediahttp.PublicImageHandler
+	transferable   transferableCMS
 	mediaReadiness func(context.Context) error
 	menus          *navigationhttp.MenuHandler
 	redirects      *discoverabilityhttp.RedirectHandler

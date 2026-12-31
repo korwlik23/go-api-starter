@@ -17,6 +17,7 @@ import (
 var errLocalizationComposition = errors.New("app: localization composition failed")
 
 type localizationRuntime struct {
+	reader       *localizationgorm.LocaleRepository
 	locales      *localizationhttp.LocaleHandler
 	management   *localizationhttp.LocaleManagementHandler
 	catalog      *localizationhttp.CatalogHandler
@@ -120,6 +121,7 @@ func buildLocalizationRuntime(
 		return localizationRuntime{}, err
 	}
 	return localizationRuntime{
+		reader:  locales,
 		locales: localeHandler, management: managementHandler,
 		catalog: catalogHandler, importExport: importExportHandler, preferences: preferenceHandler,
 	}, nil

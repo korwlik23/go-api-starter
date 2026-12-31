@@ -1153,6 +1153,168 @@ func (e SystemRoleAssignmentRequestScope) Valid() bool {
 	}
 }
 
+// Defines values for TransferBundleFormat.
+const (
+	GoStarterBundle TransferBundleFormat = "go-starter-bundle"
+)
+
+// Valid indicates whether the value is a known member of the TransferBundleFormat enum.
+func (e TransferBundleFormat) Valid() bool {
+	switch e {
+	case GoStarterBundle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransferBundleVersion.
+const (
+	N1 TransferBundleVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the TransferBundleVersion enum.
+func (e TransferBundleVersion) Valid() bool {
+	switch e {
+	case N1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransferReportItemNote.
+const (
+	AddressTaken     TransferReportItemNote = "address_taken"
+	ChangedMeanwhile TransferReportItemNote = "changed_meanwhile"
+	Denied           TransferReportItemNote = "denied"
+	FileNeeded       TransferReportItemNote = "file_needed"
+	GoesOffline      TransferReportItemNote = "goes_offline"
+	ImagesMissing    TransferReportItemNote = "images_missing"
+	Invalid          TransferReportItemNote = "invalid"
+	KindDiffers      TransferReportItemNote = "kind_differs"
+	LocaleMissing    TransferReportItemNote = "locale_missing"
+	UnknownSection   TransferReportItemNote = "unknown_section"
+)
+
+// Valid indicates whether the value is a known member of the TransferReportItemNote enum.
+func (e TransferReportItemNote) Valid() bool {
+	switch e {
+	case AddressTaken:
+		return true
+	case ChangedMeanwhile:
+		return true
+	case Denied:
+		return true
+	case FileNeeded:
+		return true
+	case GoesOffline:
+		return true
+	case ImagesMissing:
+		return true
+	case Invalid:
+		return true
+	case KindDiffers:
+		return true
+	case LocaleMissing:
+		return true
+	case UnknownSection:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransferReportItemOutcome.
+const (
+	TransferReportItemOutcomeBlocked     TransferReportItemOutcome = "blocked"
+	TransferReportItemOutcomeConflict    TransferReportItemOutcome = "conflict"
+	TransferReportItemOutcomeCreate      TransferReportItemOutcome = "create"
+	TransferReportItemOutcomeOverwritten TransferReportItemOutcome = "overwritten"
+	TransferReportItemOutcomeUnchanged   TransferReportItemOutcome = "unchanged"
+)
+
+// Valid indicates whether the value is a known member of the TransferReportItemOutcome enum.
+func (e TransferReportItemOutcome) Valid() bool {
+	switch e {
+	case TransferReportItemOutcomeBlocked:
+		return true
+	case TransferReportItemOutcomeConflict:
+		return true
+	case TransferReportItemOutcomeCreate:
+		return true
+	case TransferReportItemOutcomeOverwritten:
+		return true
+	case TransferReportItemOutcomeUnchanged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransferReportItemSection.
+const (
+	Content     TransferReportItemSection = "content"
+	Media       TransferReportItemSection = "media"
+	Menus       TransferReportItemSection = "menus"
+	Other       TransferReportItemSection = "other"
+	Redirects   TransferReportItemSection = "redirects"
+	SeoDefaults TransferReportItemSection = "seo_defaults"
+	Settings    TransferReportItemSection = "settings"
+	Taxonomies  TransferReportItemSection = "taxonomies"
+)
+
+// Valid indicates whether the value is a known member of the TransferReportItemSection enum.
+func (e TransferReportItemSection) Valid() bool {
+	switch e {
+	case Content:
+		return true
+	case Media:
+		return true
+	case Menus:
+		return true
+	case Other:
+		return true
+	case Redirects:
+		return true
+	case SeoDefaults:
+		return true
+	case Settings:
+		return true
+	case Taxonomies:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransferStatus.
+const (
+	TransferStatusDone     TransferStatus = "done"
+	TransferStatusFailed   TransferStatus = "failed"
+	TransferStatusQueued   TransferStatus = "queued"
+	TransferStatusReviewed TransferStatus = "reviewed"
+	TransferStatusRunning  TransferStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the TransferStatus enum.
+func (e TransferStatus) Valid() bool {
+	switch e {
+	case TransferStatusDone:
+		return true
+	case TransferStatusFailed:
+		return true
+	case TransferStatusQueued:
+		return true
+	case TransferStatusReviewed:
+		return true
+	case TransferStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UploadState.
 const (
 	UploadStateExpired   UploadState = "expired"
@@ -1955,6 +2117,26 @@ type GEOFields struct {
 	Region   string `json:"region"`
 }
 
+// ImportConfirmRequest defines model for ImportConfirmRequest.
+type ImportConfirmRequest struct {
+	// Overwrite False keeps entries that exist. True replaces their values.
+	Overwrite bool `json:"overwrite"`
+}
+
+// ImportTransfer defines model for ImportTransfer.
+type ImportTransfer struct {
+	Checksum  string               `json:"checksum"`
+	CreatedAt time.Time            `json:"created_at"`
+	ExpiresAt time.Time            `json:"expires_at"`
+	Failure   string               `json:"failure"`
+	Id        openapi_types.UUID   `json:"id"`
+	Overwrite bool                 `json:"overwrite"`
+	Report    []TransferReportItem `json:"report"`
+	Status    TransferStatus       `json:"status"`
+	Totals    map[string]int       `json:"totals"`
+	UpdatedAt time.Time            `json:"updated_at"`
+}
+
 // JobEnqueueRequest defines model for JobEnqueueRequest.
 type JobEnqueueRequest struct {
 	Name    string                 `json:"name"`
@@ -2715,6 +2897,63 @@ type SystemRoleAssignmentRequest struct {
 // SystemRoleAssignmentRequestScope defines model for SystemRoleAssignmentRequest.Scope.
 type SystemRoleAssignmentRequestScope string
 
+// Transfer defines model for Transfer.
+type Transfer struct {
+	Checksum  string    `json:"checksum"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+
+	// Failure Empty, too_large or unavailable.
+	Failure   string             `json:"failure"`
+	Id        openapi_types.UUID `json:"id"`
+	Overwrite bool               `json:"overwrite"`
+	Status    TransferStatus     `json:"status"`
+
+	// Totals Number of report entries by outcome.
+	Totals    map[string]int `json:"totals"`
+	UpdatedAt time.Time      `json:"updated_at"`
+}
+
+// TransferBundle defines model for TransferBundle.
+type TransferBundle struct {
+	Checksum   string                 `json:"checksum"`
+	Data       map[string]interface{} `json:"data"`
+	ExportedAt time.Time              `json:"exported_at"`
+	Format     TransferBundleFormat   `json:"format"`
+	Version    TransferBundleVersion  `json:"version"`
+}
+
+// TransferBundleFormat defines model for TransferBundle.Format.
+type TransferBundleFormat string
+
+// TransferBundleVersion defines model for TransferBundle.Version.
+type TransferBundleVersion int
+
+// TransferListResponse defines model for TransferListResponse.
+type TransferListResponse struct {
+	Items []Transfer `json:"items"`
+}
+
+// TransferReportItem defines model for TransferReportItem.
+type TransferReportItem struct {
+	Key     string                    `json:"key"`
+	Note    *TransferReportItemNote   `json:"note,omitempty"`
+	Outcome TransferReportItemOutcome `json:"outcome"`
+	Section TransferReportItemSection `json:"section"`
+}
+
+// TransferReportItemNote defines model for TransferReportItem.Note.
+type TransferReportItemNote string
+
+// TransferReportItemOutcome defines model for TransferReportItem.Outcome.
+type TransferReportItemOutcome string
+
+// TransferReportItemSection defines model for TransferReportItem.Section.
+type TransferReportItemSection string
+
+// TransferStatus defines model for TransferStatus.
+type TransferStatus string
+
 // TranslationCatalogResponse defines model for TranslationCatalogResponse.
 type TranslationCatalogResponse struct {
 	Category string            `json:"category"`
@@ -2918,6 +3157,9 @@ type SearchOffset = int
 
 // SearchText defines model for SearchText.
 type SearchText = string
+
+// TransferID defines model for TransferID.
+type TransferID = openapi_types.UUID
 
 // WebhookID defines model for WebhookID.
 type WebhookID = openapi_types.UUID
@@ -3242,6 +3484,12 @@ type CreateFeatureFlagJSONRequestBody = FeatureFlagCreateRequest
 
 // UpdateFeatureFlagJSONRequestBody defines body for UpdateFeatureFlag for application/json ContentType.
 type UpdateFeatureFlagJSONRequestBody = FeatureFlagUpdateRequest
+
+// ReviewImportJSONRequestBody defines body for ReviewImport for application/json ContentType.
+type ReviewImportJSONRequestBody = TransferBundle
+
+// ConfirmImportJSONRequestBody defines body for ConfirmImport for application/json ContentType.
+type ConfirmImportJSONRequestBody = ImportConfirmRequest
 
 // CreateLocaleJSONRequestBody defines body for CreateLocale for application/json ContentType.
 type CreateLocaleJSONRequestBody = LocaleCreateRequest
@@ -3950,6 +4198,71 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /feature-flags/{flag_key} (the `UpdateFeatureFlag` operationId).
 	UpdateFeatureFlag(ctx context.Context, flagKey string, body UpdateFeatureFlagJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListExports List the exports of the last day.
+	//
+	// Available only when MODULES_ENABLED includes import_export.
+	//
+	// Corresponds with GET /import-export/exports (the `ListExports` operationId).
+	ListExports(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartExport Start an export of content and settings.
+	//
+	// Runs in the background. The caller also needs the read permission of every section. Files, accounts, sessions, API keys and secrets are never part of an export.
+	//
+	// Corresponds with POST /import-export/exports (the `StartExport` operationId).
+	StartExport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DownloadExport Download a finished export.
+	//
+	// Corresponds with GET /import-export/exports/{transfer_id}/bundle (the `DownloadExport` operationId).
+	DownloadExport(ctx context.Context, transferId TransferID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListImports List the imports of the last day.
+	//
+	// Corresponds with GET /import-export/imports (the `ListImports` operationId).
+	ListImports(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReviewImportWithBody Check a bundle and report what an import would do.
+	//
+	// Changes nothing until the import is confirmed. At most 8 MiB and 5000 entries. The caller also needs the write permission of every section in the bundle.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /import-export/imports (the `ReviewImport` operationId).
+	ReviewImportWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReviewImport Check a bundle and report what an import would do.
+	//
+	// Changes nothing until the import is confirmed. At most 8 MiB and 5000 entries. The caller also needs the write permission of every section in the bundle.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /import-export/imports (the `ReviewImport` operationId).
+	ReviewImport(ctx context.Context, body ReviewImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetImport Get an import with its report.
+	//
+	// Corresponds with GET /import-export/imports/{transfer_id} (the `GetImport` operationId).
+	GetImport(ctx context.Context, transferId TransferID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConfirmImportWithBody Run a reviewed import.
+	//
+	// Runs in the background, one transaction per entry. Content always arrives as a draft. Nothing is deleted.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /import-export/imports/{transfer_id}/confirm (the `ConfirmImport` operationId).
+	ConfirmImportWithBody(ctx context.Context, transferId TransferID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConfirmImport Run a reviewed import.
+	//
+	// Runs in the background, one transaction per entry. Content always arrives as a draft. Nothing is deleted.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /import-export/imports/{transfer_id}/confirm (the `ConfirmImport` operationId).
+	ConfirmImport(ctx context.Context, transferId TransferID, body ConfirmImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListLocales List locales visible to public and administrative consumers.
 	//
@@ -5698,6 +6011,161 @@ func (c *Client) UpdateFeatureFlagWithBody(ctx context.Context, flagKey string, 
 // Corresponds with PUT /feature-flags/{flag_key} (the `UpdateFeatureFlag` operationId).
 func (c *Client) UpdateFeatureFlag(ctx context.Context, flagKey string, body UpdateFeatureFlagJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateFeatureFlagRequest(c.Server, flagKey, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListExports List the exports of the last day.
+//
+// Available only when MODULES_ENABLED includes import_export.
+//
+// Corresponds with GET /import-export/exports (the `ListExports` operationId).
+func (c *Client) ListExports(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListExportsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartExport Start an export of content and settings.
+//
+// Runs in the background. The caller also needs the read permission of every section. Files, accounts, sessions, API keys and secrets are never part of an export.
+//
+// Corresponds with POST /import-export/exports (the `StartExport` operationId).
+func (c *Client) StartExport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartExportRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DownloadExport Download a finished export.
+//
+// Corresponds with GET /import-export/exports/{transfer_id}/bundle (the `DownloadExport` operationId).
+func (c *Client) DownloadExport(ctx context.Context, transferId TransferID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDownloadExportRequest(c.Server, transferId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListImports List the imports of the last day.
+//
+// Corresponds with GET /import-export/imports (the `ListImports` operationId).
+func (c *Client) ListImports(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListImportsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReviewImportWithBody Check a bundle and report what an import would do.
+//
+// Changes nothing until the import is confirmed. At most 8 MiB and 5000 entries. The caller also needs the write permission of every section in the bundle.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /import-export/imports (the `ReviewImport` operationId).
+func (c *Client) ReviewImportWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReviewImportRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReviewImport Check a bundle and report what an import would do.
+//
+// Changes nothing until the import is confirmed. At most 8 MiB and 5000 entries. The caller also needs the write permission of every section in the bundle.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /import-export/imports (the `ReviewImport` operationId).
+func (c *Client) ReviewImport(ctx context.Context, body ReviewImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReviewImportRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetImport Get an import with its report.
+//
+// Corresponds with GET /import-export/imports/{transfer_id} (the `GetImport` operationId).
+func (c *Client) GetImport(ctx context.Context, transferId TransferID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetImportRequest(c.Server, transferId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConfirmImportWithBody Run a reviewed import.
+//
+// Runs in the background, one transaction per entry. Content always arrives as a draft. Nothing is deleted.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /import-export/imports/{transfer_id}/confirm (the `ConfirmImport` operationId).
+func (c *Client) ConfirmImportWithBody(ctx context.Context, transferId TransferID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConfirmImportRequestWithBody(c.Server, transferId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConfirmImport Run a reviewed import.
+//
+// Runs in the background, one transaction per entry. Content always arrives as a draft. Nothing is deleted.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /import-export/imports/{transfer_id}/confirm (the `ConfirmImport` operationId).
+func (c *Client) ConfirmImport(ctx context.Context, transferId TransferID, body ConfirmImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConfirmImportRequest(c.Server, transferId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9387,6 +9855,242 @@ func NewUpdateFeatureFlagRequestWithBody(server string, flagKey string, contentT
 	return req, nil
 }
 
+// NewListExportsRequest constructs an http.Request for the ListExports method
+func NewListExportsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/import-export/exports")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartExportRequest constructs an http.Request for the StartExport method
+func NewStartExportRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/import-export/exports")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDownloadExportRequest constructs an http.Request for the DownloadExport method
+func NewDownloadExportRequest(server string, transferId TransferID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "transfer_id", transferId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/import-export/exports/%s/bundle", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListImportsRequest constructs an http.Request for the ListImports method
+func NewListImportsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/import-export/imports")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReviewImportRequest calls the generic ReviewImport builder with application/json body
+func NewReviewImportRequest(server string, body ReviewImportJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReviewImportRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReviewImportRequestWithBody constructs an http.Request for the ReviewImport method, with any body, and a specified content type
+func NewReviewImportRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/import-export/imports")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetImportRequest constructs an http.Request for the GetImport method
+func NewGetImportRequest(server string, transferId TransferID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "transfer_id", transferId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/import-export/imports/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewConfirmImportRequest calls the generic ConfirmImport builder with application/json body
+func NewConfirmImportRequest(server string, transferId TransferID, body ConfirmImportJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewConfirmImportRequestWithBody(server, transferId, "application/json", bodyReader)
+}
+
+// NewConfirmImportRequestWithBody constructs an http.Request for the ConfirmImport method, with any body, and a specified content type
+func NewConfirmImportRequestWithBody(server string, transferId TransferID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "transfer_id", transferId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/import-export/imports/%s/confirm", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListLocalesRequest constructs an http.Request for the ListLocales method
 func NewListLocalesRequest(server string) (*http.Request, error) {
 	var err error
@@ -12985,6 +13689,81 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /feature-flags/{flag_key} (the `UpdateFeatureFlag` operationId).
 	UpdateFeatureFlagWithResponse(ctx context.Context, flagKey string, body UpdateFeatureFlagJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateFeatureFlagResponse, error)
+
+	// ListExportsWithResponse List the exports of the last day.
+	//
+	// Available only when MODULES_ENABLED includes import_export.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /import-export/exports (the `ListExports` operationId).
+	ListExportsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListExportsResponse, error)
+
+	// StartExportWithResponse Start an export of content and settings.
+	//
+	// Runs in the background. The caller also needs the read permission of every section. Files, accounts, sessions, API keys and secrets are never part of an export.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /import-export/exports (the `StartExport` operationId).
+	StartExportWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartExportResponse, error)
+
+	// DownloadExportWithResponse Download a finished export.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /import-export/exports/{transfer_id}/bundle (the `DownloadExport` operationId).
+	DownloadExportWithResponse(ctx context.Context, transferId TransferID, reqEditors ...RequestEditorFn) (*DownloadExportResponse, error)
+
+	// ListImportsWithResponse List the imports of the last day.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /import-export/imports (the `ListImports` operationId).
+	ListImportsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListImportsResponse, error)
+
+	// ReviewImportWithBodyWithResponse Check a bundle and report what an import would do.
+	//
+	// Changes nothing until the import is confirmed. At most 8 MiB and 5000 entries. The caller also needs the write permission of every section in the bundle.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /import-export/imports (the `ReviewImport` operationId).
+	ReviewImportWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReviewImportResponse, error)
+
+	// ReviewImportWithResponse Check a bundle and report what an import would do.
+	//
+	// Changes nothing until the import is confirmed. At most 8 MiB and 5000 entries. The caller also needs the write permission of every section in the bundle.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /import-export/imports (the `ReviewImport` operationId).
+	ReviewImportWithResponse(ctx context.Context, body ReviewImportJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviewImportResponse, error)
+
+	// GetImportWithResponse Get an import with its report.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /import-export/imports/{transfer_id} (the `GetImport` operationId).
+	GetImportWithResponse(ctx context.Context, transferId TransferID, reqEditors ...RequestEditorFn) (*GetImportResponse, error)
+
+	// ConfirmImportWithBodyWithResponse Run a reviewed import.
+	//
+	// Runs in the background, one transaction per entry. Content always arrives as a draft. Nothing is deleted.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /import-export/imports/{transfer_id}/confirm (the `ConfirmImport` operationId).
+	ConfirmImportWithBodyWithResponse(ctx context.Context, transferId TransferID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConfirmImportResponse, error)
+
+	// ConfirmImportWithResponse Run a reviewed import.
+	//
+	// Runs in the background, one transaction per entry. Content always arrives as a draft. Nothing is deleted.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /import-export/imports/{transfer_id}/confirm (the `ConfirmImport` operationId).
+	ConfirmImportWithResponse(ctx context.Context, transferId TransferID, body ConfirmImportJSONRequestBody, reqEditors ...RequestEditorFn) (*ConfirmImportResponse, error)
 
 	// ListLocalesWithResponse List locales visible to public and administrative consumers.
 	//
@@ -16593,6 +17372,461 @@ func (r UpdateFeatureFlagResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateFeatureFlagResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListExportsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TransferListResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListExportsResponse) GetJSON200() *TransferListResponse {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListExportsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListExportsResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ListExportsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListExportsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListExportsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListExportsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartExportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *Transfer
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r StartExportResponse) GetJSON202() *Transfer {
+	return r.JSON202
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StartExportResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r StartExportResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r StartExportResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r StartExportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartExportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartExportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartExportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DownloadExportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TransferBundle
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DownloadExportResponse) GetJSON200() *TransferBundle {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DownloadExportResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DownloadExportResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DownloadExportResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DownloadExportResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DownloadExportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DownloadExportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DownloadExportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DownloadExportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListImportsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TransferListResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListImportsResponse) GetJSON200() *TransferListResponse {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListImportsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListImportsResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ListImportsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListImportsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListImportsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListImportsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReviewImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ImportTransfer
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *BadRequest
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ReviewImportResponse) GetJSON201() *ImportTransfer {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReviewImportResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReviewImportResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReviewImportResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ReviewImportResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r ReviewImportResponse) GetJSON413() *BadRequest {
+	return r.JSON413
+}
+
+// GetBody returns the raw response body bytes
+func (r ReviewImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReviewImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReviewImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReviewImportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ImportTransfer
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetImportResponse) GetJSON200() *ImportTransfer {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetImportResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetImportResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetImportResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetImportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ConfirmImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *ImportTransfer
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r ConfirmImportResponse) GetJSON202() *ImportTransfer {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ConfirmImportResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ConfirmImportResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ConfirmImportResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ConfirmImportResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ConfirmImportResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r ConfirmImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ConfirmImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ConfirmImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ConfirmImportResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -22031,6 +23265,135 @@ func (c *ClientWithResponses) UpdateFeatureFlagWithResponse(ctx context.Context,
 	return ParseUpdateFeatureFlagResponse(rsp)
 }
 
+// ListExportsWithResponse List the exports of the last day.
+//
+// Available only when MODULES_ENABLED includes import_export.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /import-export/exports (the `ListExports` operationId).
+func (c *ClientWithResponses) ListExportsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListExportsResponse, error) {
+	rsp, err := c.ListExports(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListExportsResponse(rsp)
+}
+
+// StartExportWithResponse Start an export of content and settings.
+//
+// Runs in the background. The caller also needs the read permission of every section. Files, accounts, sessions, API keys and secrets are never part of an export.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /import-export/exports (the `StartExport` operationId).
+func (c *ClientWithResponses) StartExportWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartExportResponse, error) {
+	rsp, err := c.StartExport(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartExportResponse(rsp)
+}
+
+// DownloadExportWithResponse Download a finished export.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /import-export/exports/{transfer_id}/bundle (the `DownloadExport` operationId).
+func (c *ClientWithResponses) DownloadExportWithResponse(ctx context.Context, transferId TransferID, reqEditors ...RequestEditorFn) (*DownloadExportResponse, error) {
+	rsp, err := c.DownloadExport(ctx, transferId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDownloadExportResponse(rsp)
+}
+
+// ListImportsWithResponse List the imports of the last day.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /import-export/imports (the `ListImports` operationId).
+func (c *ClientWithResponses) ListImportsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListImportsResponse, error) {
+	rsp, err := c.ListImports(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListImportsResponse(rsp)
+}
+
+// ReviewImportWithBodyWithResponse Check a bundle and report what an import would do.
+//
+// Changes nothing until the import is confirmed. At most 8 MiB and 5000 entries. The caller also needs the write permission of every section in the bundle.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /import-export/imports (the `ReviewImport` operationId).
+func (c *ClientWithResponses) ReviewImportWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReviewImportResponse, error) {
+	rsp, err := c.ReviewImportWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReviewImportResponse(rsp)
+}
+
+// ReviewImportWithResponse Check a bundle and report what an import would do.
+//
+// Changes nothing until the import is confirmed. At most 8 MiB and 5000 entries. The caller also needs the write permission of every section in the bundle.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /import-export/imports (the `ReviewImport` operationId).
+func (c *ClientWithResponses) ReviewImportWithResponse(ctx context.Context, body ReviewImportJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviewImportResponse, error) {
+	rsp, err := c.ReviewImport(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReviewImportResponse(rsp)
+}
+
+// GetImportWithResponse Get an import with its report.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /import-export/imports/{transfer_id} (the `GetImport` operationId).
+func (c *ClientWithResponses) GetImportWithResponse(ctx context.Context, transferId TransferID, reqEditors ...RequestEditorFn) (*GetImportResponse, error) {
+	rsp, err := c.GetImport(ctx, transferId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetImportResponse(rsp)
+}
+
+// ConfirmImportWithBodyWithResponse Run a reviewed import.
+//
+// Runs in the background, one transaction per entry. Content always arrives as a draft. Nothing is deleted.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /import-export/imports/{transfer_id}/confirm (the `ConfirmImport` operationId).
+func (c *ClientWithResponses) ConfirmImportWithBodyWithResponse(ctx context.Context, transferId TransferID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConfirmImportResponse, error) {
+	rsp, err := c.ConfirmImportWithBody(ctx, transferId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConfirmImportResponse(rsp)
+}
+
+// ConfirmImportWithResponse Run a reviewed import.
+//
+// Runs in the background, one transaction per entry. Content always arrives as a draft. Nothing is deleted.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /import-export/imports/{transfer_id}/confirm (the `ConfirmImport` operationId).
+func (c *ClientWithResponses) ConfirmImportWithResponse(ctx context.Context, transferId TransferID, body ConfirmImportJSONRequestBody, reqEditors ...RequestEditorFn) (*ConfirmImportResponse, error) {
+	rsp, err := c.ConfirmImport(ctx, transferId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConfirmImportResponse(rsp)
+}
+
 // ListLocalesWithResponse List locales visible to public and administrative consumers.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -25662,6 +27025,356 @@ func ParseUpdateFeatureFlagResponse(rsp *http.Response) (*UpdateFeatureFlagRespo
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListExportsResponse parses an HTTP response from a ListExportsWithResponse call
+func ParseListExportsResponse(rsp *http.Response) (*ListExportsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListExportsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TransferListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartExportResponse parses an HTTP response from a StartExportWithResponse call
+func ParseStartExportResponse(rsp *http.Response) (*StartExportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartExportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest Transfer
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDownloadExportResponse parses an HTTP response from a DownloadExportWithResponse call
+func ParseDownloadExportResponse(rsp *http.Response) (*DownloadExportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DownloadExportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TransferBundle
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListImportsResponse parses an HTTP response from a ListImportsWithResponse call
+func ParseListImportsResponse(rsp *http.Response) (*ListImportsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListImportsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TransferListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReviewImportResponse parses an HTTP response from a ReviewImportWithResponse call
+func ParseReviewImportResponse(rsp *http.Response) (*ReviewImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReviewImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ImportTransfer
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetImportResponse parses an HTTP response from a GetImportWithResponse call
+func ParseGetImportResponse(rsp *http.Response) (*GetImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ImportTransfer
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseConfirmImportResponse parses an HTTP response from a ConfirmImportWithResponse call
+func ParseConfirmImportResponse(rsp *http.Response) (*ConfirmImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ConfirmImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest ImportTransfer
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest

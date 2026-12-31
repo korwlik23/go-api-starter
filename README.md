@@ -192,6 +192,28 @@ the application database. Existing content is indexed in the background after th
 - Another engine can replace the index by implementing `ports.SearchIndex`.
 - The same existing-install limit as API keys applies to the two `search.index` permissions.
 
+## Import and export (optional module)
+
+Off by default. Set `MODULES_ENABLED=import_export`, then run migrations. It moves content and settings between
+installations as one JSON file.
+
+| Route | Permission |
+|---|---|
+| `GET`, `POST /api/v1/import-export/exports`, `GET …/exports/{id}/bundle` | `import_export.bundles.export.system` |
+| `GET`, `POST /api/v1/import-export/imports`, `GET …/imports/{id}`, `POST …/imports/{id}/confirm` | `import_export.bundles.import.system` |
+
+- A file holds categories and tags, content in every enabled language, menus, redirects, SEO defaults, global settings
+  and a list of media files. It never holds accounts, sessions, API keys, webhooks, secrets, history or the media files
+  themselves: upload images again, and choose them again in the blocks that a report marks `images_missing`.
+- The caller also needs the read or write permission of every section in the file.
+- An import first reports what it would do and changes nothing. After confirmation it runs in the background, one
+  transaction per entry, so a bad entry does not stop the others. It never deletes anything.
+- Entries that exist are kept unless the person chose to overwrite. Content always arrives as a draft; overwriting
+  published content takes it off the site until it is published again. Menus, redirects and settings apply at once.
+- The checksum finds damage. It does not prove who made a file, so import only files you trust.
+- At most 8 MiB and 5000 entries per file, 20 transfers per account. Files and reports are deleted after 24 hours.
+- The same existing-install limit as API keys applies to the two permissions.
+
 ## Private media storage
 
 `MEDIA_STORAGE_DRIVER=local` ใช้ `MEDIA_STORAGE_ROOT` ตามค่าเริ่มต้น หากตั้งเป็น `s3`

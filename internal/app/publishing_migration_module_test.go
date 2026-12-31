@@ -10,7 +10,7 @@ func TestM3A2PublishingMigrationModuleIsRegistered(t *testing.T) {
 	t.Parallel()
 
 	modules := MigrationModules()
-	require.Len(t, modules, 16)
+	require.Len(t, modules, 17)
 	var found bool
 	for _, module := range modules {
 		if module.ID != "publishing" {

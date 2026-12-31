@@ -114,6 +114,16 @@ paths:
     $ref: ./modules/webhooks/webhooks.yaml#/paths/~1webhooks~1{webhook_id}~1test
   /webhooks/{webhook_id}/deliveries:
     $ref: ./modules/webhooks/webhooks.yaml#/paths/~1webhooks~1{webhook_id}~1deliveries
+  /import-export/exports:
+    $ref: ./modules/import_export/import-export.yaml#/paths/~1import-export~1exports
+  /import-export/exports/{transfer_id}/bundle:
+    $ref: ./modules/import_export/import-export.yaml#/paths/~1import-export~1exports~1{transfer_id}~1bundle
+  /import-export/imports:
+    $ref: ./modules/import_export/import-export.yaml#/paths/~1import-export~1imports
+  /import-export/imports/{transfer_id}:
+    $ref: ./modules/import_export/import-export.yaml#/paths/~1import-export~1imports~1{transfer_id}
+  /import-export/imports/{transfer_id}/confirm:
+    $ref: ./modules/import_export/import-export.yaml#/paths/~1import-export~1imports~1{transfer_id}~1confirm
   /search/content:
     $ref: ./modules/search/search.yaml#/paths/~1search~1content
   /search/index:

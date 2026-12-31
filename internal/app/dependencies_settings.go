@@ -9,6 +9,7 @@ import (
 )
 
 type settingsRuntime struct {
+	service       *settingsapp.Service
 	handler       *settingshttp.Handler
 	publicHandler *settingshttp.PublicSiteSettingsHandler
 	readGuard     gin.HandlerFunc
@@ -44,5 +45,5 @@ func buildSettingsRuntime(authorization authorizationRuntime) (settingsRuntime, 
 	if err != nil {
 		return settingsRuntime{}, err
 	}
-	return settingsRuntime{handler: handler, publicHandler: publicHandler, readGuard: readGuard, manageGuard: manageGuard}, nil
+	return settingsRuntime{service: service, handler: handler, publicHandler: publicHandler, readGuard: readGuard, manageGuard: manageGuard}, nil
 }

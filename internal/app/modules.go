@@ -11,6 +11,7 @@ import (
 	discoverabilitymodule "github.com/korwlik23/go-api-starter/internal/modules/discoverability"
 	featureflagsmodule "github.com/korwlik23/go-api-starter/internal/modules/feature_flags"
 	identitymodule "github.com/korwlik23/go-api-starter/internal/modules/identity"
+	importexportmodule "github.com/korwlik23/go-api-starter/internal/modules/import_export"
 	localizationmodule "github.com/korwlik23/go-api-starter/internal/modules/localization"
 	mediamodule "github.com/korwlik23/go-api-starter/internal/modules/media"
 	navigationmodule "github.com/korwlik23/go-api-starter/internal/modules/navigation"
@@ -40,6 +41,7 @@ func Modules() (*modular.Registry, error) {
 		featureflagsmodule.Manifest(),
 		webhooksmodule.Manifest(),
 		searchmodule.Manifest(),
+		importexportmodule.Manifest(),
 	})
 }
 

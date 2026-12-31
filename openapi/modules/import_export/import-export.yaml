@@ -1,0 +1,223 @@
+paths:
+  /import-export/exports:
+    get:
+      tags: [ImportExport]
+      summary: List the exports of the last day.
+      description: Available only when MODULES_ENABLED includes import_export.
+      operationId: listExports
+      x-surfaces: [admin]
+      x-required-permission: import_export.bundles.export.system
+      security: [{SessionCookie: []}]
+      responses:
+        '200':
+          description: Exports, newest first.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TransferListResponse'}}}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+    post:
+      tags: [ImportExport]
+      summary: Start an export of content and settings.
+      description: >-
+        Runs in the background. The caller also needs the read permission of
+        every section. Files, accounts, sessions, API keys and secrets are never
+        part of an export.
+      operationId: startExport
+      x-surfaces: [admin]
+      x-required-permission: import_export.bundles.export.system
+      security: [{SessionCookie: [], CSRFToken: []}]
+      responses:
+        '202':
+          description: The queued export.
+          content: {application/json: {schema: {$ref: '#/components/schemas/Transfer'}}}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '409': {$ref: ../../common/errors.yaml#/components/responses/Conflict}
+  /import-export/exports/{transfer_id}/bundle:
+    parameters:
+      - $ref: '#/components/parameters/TransferID'
+    get:
+      tags: [ImportExport]
+      summary: Download a finished export.
+      operationId: downloadExport
+      x-surfaces: [admin]
+      x-required-permission: import_export.bundles.export.system
+      security: [{SessionCookie: []}]
+      responses:
+        '200':
+          description: The bundle as a JSON file.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TransferBundle'}}}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+        '409': {$ref: ../../common/errors.yaml#/components/responses/Conflict}
+  /import-export/imports:
+    get:
+      tags: [ImportExport]
+      summary: List the imports of the last day.
+      operationId: listImports
+      x-surfaces: [admin]
+      x-required-permission: import_export.bundles.import.system
+      security: [{SessionCookie: []}]
+      responses:
+        '200':
+          description: Imports, newest first, without their reports.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TransferListResponse'}}}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+    post:
+      tags: [ImportExport]
+      summary: Check a bundle and report what an import would do.
+      description: >-
+        Changes nothing until the import is confirmed. At most 8 MiB and 5000
+        entries. The caller also needs the write permission of every section in
+        the bundle.
+      operationId: reviewImport
+      x-surfaces: [admin]
+      x-required-permission: import_export.bundles.import.system
+      security: [{SessionCookie: [], CSRFToken: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TransferBundle'}}}
+      responses:
+        '201':
+          description: The import with its report.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ImportTransfer'}}}
+        '400': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '409': {$ref: ../../common/errors.yaml#/components/responses/Conflict}
+        '413': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
+  /import-export/imports/{transfer_id}:
+    parameters:
+      - $ref: '#/components/parameters/TransferID'
+    get:
+      tags: [ImportExport]
+      summary: Get an import with its report.
+      operationId: getImport
+      x-surfaces: [admin]
+      x-required-permission: import_export.bundles.import.system
+      security: [{SessionCookie: []}]
+      responses:
+        '200':
+          description: The report says what will happen until the import is done, then what happened.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ImportTransfer'}}}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+  /import-export/imports/{transfer_id}/confirm:
+    parameters:
+      - $ref: '#/components/parameters/TransferID'
+    post:
+      tags: [ImportExport]
+      summary: Run a reviewed import.
+      description: >-
+        Runs in the background, one transaction per entry. Content always arrives
+        as a draft. Nothing is deleted.
+      operationId: confirmImport
+      x-surfaces: [admin]
+      x-required-permission: import_export.bundles.import.system
+      security: [{SessionCookie: [], CSRFToken: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ImportConfirmRequest'}}}
+      responses:
+        '202':
+          description: The queued import.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ImportTransfer'}}}
+        '400': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+        '409': {$ref: ../../common/errors.yaml#/components/responses/Conflict}
+components:
+  parameters:
+    TransferID:
+      name: transfer_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+  schemas:
+    TransferStatus:
+      type: string
+      enum: [reviewed, queued, running, done, failed]
+    Transfer:
+      type: object
+      additionalProperties: false
+      required: [id, status, overwrite, checksum, failure, totals, created_at, updated_at, expires_at]
+      properties:
+        id: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/TransferStatus'}
+        overwrite: {type: boolean}
+        checksum: {type: string}
+        failure: {type: string, description: 'Empty, too_large or unavailable.'}
+        totals:
+          type: object
+          description: Number of report entries by outcome.
+          additionalProperties: {type: integer}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time}
+    ImportTransfer:
+      type: object
+      additionalProperties: false
+      required: [id, status, overwrite, checksum, failure, totals, created_at, updated_at, expires_at, report]
+      properties:
+        id: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/TransferStatus'}
+        overwrite: {type: boolean}
+        checksum: {type: string}
+        failure: {type: string}
+        totals:
+          type: object
+          additionalProperties: {type: integer}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time}
+        report:
+          type: array
+          items: {$ref: '#/components/schemas/TransferReportItem'}
+    TransferReportItem:
+      type: object
+      additionalProperties: false
+      required: [section, key, outcome]
+      properties:
+        section:
+          type: string
+          enum: [taxonomies, content, menus, redirects, seo_defaults, settings, media, other]
+        key: {type: string}
+        outcome: {type: string, enum: [create, unchanged, conflict, overwritten, blocked]}
+        note:
+          type: string
+          enum:
+            - invalid
+            - unknown_section
+            - locale_missing
+            - address_taken
+            - kind_differs
+            - file_needed
+            - goes_offline
+            - images_missing
+            - changed_meanwhile
+            - denied
+    TransferListResponse:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Transfer'}}
+    ImportConfirmRequest:
+      type: object
+      additionalProperties: false
+      required: [overwrite]
+      properties:
+        overwrite: {type: boolean, description: 'False keeps entries that exist. True replaces their values.'}
+    TransferBundle:
+      type: object
+      additionalProperties: false
+      required: [format, version, exported_at, checksum, data]
+      properties:
+        format: {type: string, enum: [go-starter-bundle]}
+        version: {type: integer, enum: [1]}
+        exported_at: {type: string, format: date-time}
+        checksum: {type: string}
+        data: {type: object, additionalProperties: true}
