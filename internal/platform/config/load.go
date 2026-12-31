@@ -161,6 +161,12 @@ func Load(lookup LookupFunc) (Config, error) {
 	if cfg.Modules.Enabled, err = optionalListValue(lookup, "MODULES_ENABLED"); err != nil {
 		return Config{}, err
 	}
+	if cfg.Webhooks.ActiveKeyVersion, err = optionalInt64Value(lookup, "WEBHOOK_ENCRYPTION_ACTIVE_VERSION", 1); err != nil {
+		return Config{}, err
+	}
+	if cfg.Webhooks.EncryptionKeys, err = optionalRawValue(lookup, "WEBHOOK_ENCRYPTION_KEYS_B64"); err != nil {
+		return Config{}, err
+	}
 	if cfg.Localization.InitialLocales, err = listValue(lookup, "INITIAL_LOCALES"); err != nil {
 		return Config{}, err
 	}
@@ -413,6 +419,15 @@ func listValue(lookup LookupFunc, key string) ([]string, error) {
 }
 
 // optionalListValue reads a comma list whose absence means "none".
+// optionalInt64Value uses fallback when the key is missing or empty.
+func optionalInt64Value(lookup LookupFunc, key string, fallback int64) (int64, error) {
+	value, err := optionalStringValue(lookup, key)
+	if err != nil || value == "" {
+		return fallback, err
+	}
+	return int64Value(lookup, key)
+}
+
 func optionalListValue(lookup LookupFunc, key string) ([]string, error) {
 	if _, ok := lookup(key); !ok {
 		return []string{}, nil

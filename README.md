@@ -141,6 +141,31 @@ Off by default. Set `MODULES_ENABLED=feature_flags` and run migrations to turn i
 - Updates must send `expected_version`; a stale one gets 409. Every change writes a `featureflags.flag.*` audit event.
 - The same existing-install limit as API keys applies: bootstrap grants the permissions only to new installs.
 
+## Webhooks (optional module)
+
+Off by default. Set `MODULES_ENABLED=webhooks` and `WEBHOOK_ENCRYPTION_KEYS_B64` (`1:` followed by the output of
+`openssl rand -base64 32`), then run migrations. Outside development and test the bundled example key is refused.
+
+| Route | Permission |
+|---|---|
+| `GET /api/v1/webhooks`, `GET /api/v1/webhooks/{id}/deliveries` | `webhooks.endpoints.read.system` |
+| create, `PUT`, `DELETE`, `POST .../secret`, `POST .../test` | `webhooks.endpoints.manage.system` |
+
+- Events: `content.published`, `content.unpublished`, `content.deleted`, `media.finalized`, `account.created`, for every
+  account. The body holds ids only: `{"id","type","timestamp","account_id","subject_id","data"}`.
+- Requests follow [Standard Webhooks](https://www.standardwebhooks.com): headers `webhook-id`, `webhook-timestamp` and
+  `webhook-signature` (`v1,` + base64 HMAC-SHA256 of `id.timestamp.body`). Receivers should refuse old timestamps.
+- Delivery is at least once and unordered. Receivers ignore a `webhook-id` they have already handled.
+- Any 2xx within 10 seconds is a success. Otherwise it is retried after 1, 2, 4 … 256 minutes, 10 attempts in all.
+  Five deliveries in a row given up turn the webhook off (audit `webhooks.endpoint.disabled`).
+- Events that happen while a webhook is off are not sent later. Deliveries already waiting go out when it is turned on again.
+- The secret is shown once, on create and on replace, and stored encrypted. Replacing it takes effect at once.
+- URLs must be public https addresses (http is accepted in development and test). Internal addresses are refused when
+  saving and again at every connection; redirects are not followed.
+- The delivery log keeps the last result of each delivery for 30 days, with the first 1,024 characters of the response.
+- At most 20 webhooks. Test sends are limited to 10 per minute per client.
+- The same existing-install limit as API keys applies: bootstrap grants the permissions only to new installs.
+
 ## Private media storage
 
 `MEDIA_STORAGE_DRIVER=local` ใช้ `MEDIA_STORAGE_ROOT` ตามค่าเริ่มต้น หากตั้งเป็น `s3`

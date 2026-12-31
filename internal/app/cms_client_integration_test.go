@@ -32,7 +32,7 @@ type cmsContent struct {
 	TranslationVersion int64  `json:"translation_version"`
 }
 
-func startCMS(t *testing.T) (*cmsClient, *gorm.DB) {
+func startCMS(t *testing.T, modules ...string) (*cmsClient, *gorm.DB) {
 	t.Helper()
 
 	if os.Getenv("RUN_DATABASE_INTEGRATION_TESTS") != "1" {
@@ -43,7 +43,7 @@ func startCMS(t *testing.T) (*cmsClient, *gorm.DB) {
 		"BOOTSTRAP_ACCOUNT_SLUG": "personal", "BOOTSTRAP_ACCOUNT_ROLE_NAME": "Account Manager",
 		"BOOTSTRAP_SYSTEM_ROLE_NAME": "System Manager",
 	}
-	base := matrixLookup(t, bootstrapIntegrationLookup(t), nil)
+	base := matrixLookup(t, bootstrapIntegrationLookup(t), modules)
 	lookup := func(key string) (string, bool) {
 		if value, exists := overrides[key]; exists {
 			return value, true

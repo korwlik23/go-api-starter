@@ -156,3 +156,19 @@ func loopbackClient(t *testing.T, options Options) *Client {
 	client.http = client.buildHTTPClient()
 	return client
 }
+
+func TestClientCanLeaveRedirectsUnfollowed(t *testing.T) {
+	t.Parallel()
+
+	hits := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		http.Redirect(w, r, "/next", http.StatusTemporaryRedirect)
+	}))
+	defer server.Close()
+
+	response, err := loopbackClient(t, Options{RefuseRedirects: true}).Get(context.Background(), server.URL)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusTemporaryRedirect, response.StatusCode)
+	require.Equal(t, 1, hits)
+}

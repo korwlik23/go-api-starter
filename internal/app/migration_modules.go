@@ -15,6 +15,7 @@ import (
 	operationsmodule "github.com/korwlik23/go-api-starter/internal/modules/operations"
 	publishingmodule "github.com/korwlik23/go-api-starter/internal/modules/publishing"
 	settingsmodule "github.com/korwlik23/go-api-starter/internal/modules/settings"
+	webhooksmodule "github.com/korwlik23/go-api-starter/internal/modules/webhooks"
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
 )
 
@@ -34,5 +35,6 @@ func MigrationModules() []database.MigrationModule {
 		discoverabilitymodule.MigrationModule(),
 		apikeysmodule.MigrationModule(),
 		featureflagsmodule.MigrationModule(),
+		webhooksmodule.MigrationModule(),
 	}
 }

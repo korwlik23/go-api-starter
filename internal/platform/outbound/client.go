@@ -32,6 +32,8 @@ type Options struct {
 	MaxBodyBytes int64
 	// MaxRedirects is how many redirects are followed. Default 3.
 	MaxRedirects int
+	// RefuseRedirects returns a redirect as the response instead of following it.
+	RefuseRedirects bool
 }
 
 // Response is a fully read, size-capped response, so callers never hold an
@@ -133,6 +135,9 @@ func (client *Client) buildHTTPClient() *http.Client {
 		Timeout:   client.options.Timeout,
 		Transport: transport,
 		CheckRedirect: func(request *http.Request, via []*http.Request) error {
+			if client.options.RefuseRedirects {
+				return http.ErrUseLastResponse
+			}
 			if len(via) > client.options.MaxRedirects {
 				return ErrTooManyRedirects
 			}

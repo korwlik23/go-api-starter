@@ -29,6 +29,7 @@ type Config struct {
 	Cache          CacheConfig
 	Metrics        MetricsConfig
 	Modules        ModulesConfig
+	Webhooks       WebhooksConfig
 }
 
 // ModulesConfig lists the optional modules this deployment turns on. Core and

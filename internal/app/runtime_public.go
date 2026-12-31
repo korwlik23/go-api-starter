@@ -10,6 +10,7 @@ import (
 	"github.com/korwlik23/go-api-starter/internal/platform/apidocs"
 	"github.com/korwlik23/go-api-starter/internal/platform/config"
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
+	"github.com/korwlik23/go-api-starter/internal/platform/events"
 	"github.com/korwlik23/go-api-starter/internal/platform/httpserver"
 	platformmiddleware "github.com/korwlik23/go-api-starter/internal/platform/middleware"
 	"github.com/korwlik23/go-api-starter/internal/platform/telemetry"
@@ -170,6 +171,19 @@ func buildPublicRuntime(
 			return fail(err)
 		}
 	}
+	var webhooks webhooksRuntime
+	var subscribers []events.Subscriber
+	if enabledModules["webhooks"] {
+		testLimit := platformmiddleware.RateLimit(platformmiddleware.RateLimitOptions{
+			Policy: webhookTestPolicy, Limiter: metrics.RateLimits(rateLimits.limiter),
+			TrustedProxies: trustedProxies, ClientKey: rateLimits.clientKey, Logger: logger,
+		})
+		webhooks, err = buildWebhooksRuntime(cfg, authorization, testLimit)
+		if err != nil {
+			return fail(err)
+		}
+		subscribers = append(subscribers, webhooks.subscriber)
+	}
 
 	readinessProbes := []httpserver.Probe{
 		{Name: "database", Critical: true, Check: sqlDB.PingContext},
@@ -226,6 +240,7 @@ func buildPublicRuntime(
 	RegisterCMSRoutes(router.Group("/api/v1"), cms, identity)
 	RegisterAPIKeyRoutes(router.Group("/api/v1"), apiKeys, identity)
 	RegisterFeatureFlagRoutes(router.Group("/api/v1"), featureFlags, identity)
+	RegisterWebhookRoutes(router.Group("/api/v1"), webhooks, identity)
 	protectedSystem := router.Group("/api/v1")
 	protectedSystem.Use(identity.authenticate, identity.csrf)
 	RegisterProtectedSystemRoutes(
@@ -235,7 +250,7 @@ func buildPublicRuntime(
 		localization.preferences,
 		localization.importExport,
 	)
-	dispatch, err := eventOutbox.dispatcher()
+	dispatch, err := eventOutbox.dispatcher(subscribers...)
 	if err != nil {
 		return fail(err)
 	}
@@ -246,6 +261,13 @@ func buildPublicRuntime(
 	server, err = withBackgroundJobs(server, logger, dispatch, cms.scheduleJob)
 	if err != nil {
 		return fail(err)
+	}
+	if webhooks.job != nil {
+		// Its own loop: slow receivers must not delay scheduled publishing.
+		server, err = withBackgroundJobs(server, logger, webhooks.job)
+		if err != nil {
+			return fail(err)
+		}
 	}
 	if cfg.Metrics.Listen == "" {
 		return server, closeDependencies, nil

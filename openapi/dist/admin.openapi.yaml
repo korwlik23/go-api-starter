@@ -3433,6 +3433,205 @@ paths:
       tags:
         - Identity
       x-required-permission: identity.users.update.system
+  /webhooks:
+    get:
+      description: Available only when MODULES_ENABLED includes webhooks. Signing secrets are never listed.
+      operationId: listWebhooks
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookListResponse'
+          description: All endpoints, oldest first, and the events they can subscribe to.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - SessionCookie: []
+      summary: List every webhook endpoint.
+      tags:
+        - Webhooks
+      x-required-permission: webhooks.endpoints.read.system
+    post:
+      description: The url must be https and must not point at an internal address. The signing secret is returned only here and when it is replaced.
+      operationId: createWebhook
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookCreateRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookWithSecret'
+          description: The created endpoint with its signing secret.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Create a webhook endpoint.
+      tags:
+        - Webhooks
+      x-required-permission: webhooks.endpoints.manage.system
+  /webhooks/{webhook_id}:
+    delete:
+      operationId: deleteWebhook
+      responses:
+        '204':
+          description: The endpoint was deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Delete a webhook endpoint and its delivery log.
+      tags:
+        - Webhooks
+      x-required-permission: webhooks.endpoints.manage.system
+    parameters:
+      - $ref: '#/components/parameters/WebhookID'
+    put:
+      description: The write is refused with 409 when expected_version is not the stored version.
+      operationId: updateWebhook
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookUpdateRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Webhook'
+          description: The updated endpoint.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Replace the editable fields of a webhook endpoint.
+      tags:
+        - Webhooks
+      x-required-permission: webhooks.endpoints.manage.system
+  /webhooks/{webhook_id}/deliveries:
+    get:
+      description: Deliveries are kept for 30 days.
+      operationId: listWebhookDeliveries
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            default: 50
+            maximum: 100
+            minimum: 1
+            type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDeliveryListResponse'
+          description: Deliveries, newest first.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security:
+        - SessionCookie: []
+      summary: Read the newest deliveries of an endpoint.
+      tags:
+        - Webhooks
+      x-required-permission: webhooks.endpoints.read.system
+    parameters:
+      - $ref: '#/components/parameters/WebhookID'
+  /webhooks/{webhook_id}/secret:
+    parameters:
+      - $ref: '#/components/parameters/WebhookID'
+    post:
+      description: The previous secret stops being used at once.
+      operationId: rotateWebhookSecret
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookWithSecret'
+          description: The endpoint with its new signing secret.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Replace the signing secret.
+      tags:
+        - Webhooks
+      x-required-permission: webhooks.endpoints.manage.system
+  /webhooks/{webhook_id}/test:
+    parameters:
+      - $ref: '#/components/parameters/WebhookID'
+    post:
+      description: It is sent once within a few seconds. The result appears in the delivery log.
+      operationId: testWebhook
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDelivery'
+          description: The queued delivery.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Queue a webhook.test event for one endpoint.
+      tags:
+        - Webhooks
+      x-required-permission: webhooks.endpoints.manage.system
 components:
   parameters:
     ContentAfterID:
@@ -3482,6 +3681,13 @@ components:
         maximum: 100
         minimum: 1
         type: integer
+    WebhookID:
+      in: path
+      name: webhook_id
+      required: true
+      schema:
+        format: uuid
+        type: string
   responses:
     BadRequest:
       content:
@@ -6639,6 +6845,186 @@ components:
           type: string
       required:
         - email
+      type: object
+    Webhook:
+      properties:
+        auto_disabled_at:
+          description: Set when repeated failures turned the endpoint off.
+          format: date-time
+          type: string
+        consecutive_failures:
+          description: Deliveries given up since the last success.
+          minimum: 0
+          type: integer
+        created_at:
+          format: date-time
+          type: string
+        description:
+          type: string
+        enabled:
+          type: boolean
+        event_types:
+          items:
+            type: string
+          type: array
+        id:
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+        url:
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - url
+        - description
+        - event_types
+        - enabled
+        - consecutive_failures
+        - version
+        - created_at
+        - updated_at
+      type: object
+    WebhookCreateRequest:
+      additionalProperties: false
+      properties:
+        description:
+          maxLength: 200
+          type: string
+        enabled:
+          type: boolean
+        event_types:
+          items:
+            type: string
+          minItems: 1
+          type: array
+        url:
+          maxLength: 2048
+          minLength: 1
+          type: string
+      required:
+        - url
+        - description
+        - event_types
+        - enabled
+      type: object
+    WebhookDelivery:
+      properties:
+        attempts:
+          minimum: 0
+          type: integer
+        created_at:
+          format: date-time
+          type: string
+        event_id:
+          description: The webhook-id header the receiver gets.
+          type: string
+        event_type:
+          type: string
+        failure:
+          enum:
+            - http_status
+            - timeout
+            - connection_failed
+            - address_not_allowed
+            - secret_unavailable
+          type: string
+        id:
+          type: string
+        last_attempt_at:
+          format: date-time
+          type: string
+        latency_ms:
+          format: int64
+          type: integer
+        next_attempt_at:
+          description: Present while the delivery is pending.
+          format: date-time
+          type: string
+        response_body:
+          description: The start of the response of the last attempt.
+          type: string
+        state:
+          enum:
+            - pending
+            - succeeded
+            - failed
+          type: string
+        status_code:
+          type: integer
+      required:
+        - id
+        - event_id
+        - event_type
+        - state
+        - attempts
+        - created_at
+      type: object
+    WebhookDeliveryListResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/WebhookDelivery'
+          type: array
+      required:
+        - items
+      type: object
+    WebhookListResponse:
+      properties:
+        event_types:
+          items:
+            type: string
+          type: array
+        items:
+          items:
+            $ref: '#/components/schemas/Webhook'
+          type: array
+      required:
+        - items
+        - event_types
+      type: object
+    WebhookUpdateRequest:
+      additionalProperties: false
+      properties:
+        description:
+          maxLength: 200
+          type: string
+        enabled:
+          type: boolean
+        event_types:
+          items:
+            type: string
+          minItems: 1
+          type: array
+        expected_version:
+          format: int64
+          minimum: 1
+          type: integer
+        url:
+          maxLength: 2048
+          minLength: 1
+          type: string
+      required:
+        - url
+        - description
+        - event_types
+        - enabled
+        - expected_version
+      type: object
+    WebhookWithSecret:
+      properties:
+        secret:
+          description: Signing secret in Standard Webhooks format. It cannot be read again.
+          type: string
+        webhook:
+          $ref: '#/components/schemas/Webhook'
+      required:
+        - webhook
+        - secret
       type: object
     WorkflowRequest:
       additionalProperties: false

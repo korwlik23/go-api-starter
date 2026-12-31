@@ -18,6 +18,7 @@ import (
 	operationsmodule "github.com/korwlik23/go-api-starter/internal/modules/operations"
 	publishingmodule "github.com/korwlik23/go-api-starter/internal/modules/publishing"
 	settingsmodule "github.com/korwlik23/go-api-starter/internal/modules/settings"
+	webhooksmodule "github.com/korwlik23/go-api-starter/internal/modules/webhooks"
 )
 
 func Modules() (*modular.Registry, error) {
@@ -36,6 +37,7 @@ func Modules() (*modular.Registry, error) {
 		discoverabilitymodule.Manifest(),
 		apikeysmodule.Manifest(),
 		featureflagsmodule.Manifest(),
+		webhooksmodule.Manifest(),
 	})
 }
 

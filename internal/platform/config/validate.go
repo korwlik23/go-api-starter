@@ -80,6 +80,9 @@ func Validate(cfg Config) error {
 	if err := validateCacheConfig(cfg.Cache, cfg.Redis); err != nil {
 		return err
 	}
+	if err := validateWebhooksConfig(cfg); err != nil {
+		return err
+	}
 	if err := ValidateAuthAttemptConfig(cfg.Authentication.Attempts); err != nil {
 		return err
 	}
