@@ -54,6 +54,7 @@ type scheduleResponse struct {
 	ExpectedVersion int64                          `json:"expected_version"`
 	IdempotencyKey  string                         `json:"idempotency_key"`
 	State           publishingdomain.ScheduleState `json:"state"`
+	Phase           publishingdomain.SchedulePhase `json:"phase"`
 	Attempts        int                            `json:"attempts"`
 }
 
@@ -159,7 +160,7 @@ func scheduleMutationReady(ctx *gin.Context) bool {
 }
 
 func scheduleResponseFromDomain(schedule publishingdomain.PublicationSchedule) scheduleResponse {
-	return scheduleResponse{ID: schedule.ID, AccountID: schedule.AccountID, TranslationID: schedule.TranslationID, PublishAt: schedule.PublishAt, UnpublishAt: schedule.UnpublishAt, ExpectedVersion: schedule.ExpectedVersion, IdempotencyKey: schedule.IdempotencyKey, State: schedule.State, Attempts: schedule.Attempts}
+	return scheduleResponse{ID: schedule.ID, AccountID: schedule.AccountID, TranslationID: schedule.TranslationID, PublishAt: schedule.PublishAt, UnpublishAt: schedule.UnpublishAt, ExpectedVersion: schedule.ExpectedVersion, IdempotencyKey: schedule.IdempotencyKey, State: schedule.State, Phase: schedule.Phase, Attempts: schedule.Attempts}
 }
 
 func writeScheduleError(ctx *gin.Context, err error) {

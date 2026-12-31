@@ -997,6 +997,24 @@ func (e SEOUpdateRequestRobots) Valid() bool {
 	}
 }
 
+// Defines values for SchedulePhase.
+const (
+	SchedulePhasePublish   SchedulePhase = "publish"
+	SchedulePhaseUnpublish SchedulePhase = "unpublish"
+)
+
+// Valid indicates whether the value is a known member of the SchedulePhase enum.
+func (e SchedulePhase) Valid() bool {
+	switch e {
+	case SchedulePhasePublish:
+		return true
+	case SchedulePhaseUnpublish:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ScheduleState.
 const (
 	ScheduleStateCanceled  ScheduleState = "canceled"
@@ -2472,11 +2490,17 @@ type Schedule struct {
 	ExpectedVersion int                `json:"expected_version"`
 	Id              openapi_types.UUID `json:"id"`
 	IdempotencyKey  string             `json:"idempotency_key"`
-	PublishAt       time.Time          `json:"publish_at"`
-	State           ScheduleState      `json:"state"`
-	TranslationId   openapi_types.UUID `json:"translation_id"`
-	UnpublishAt     *time.Time         `json:"unpublish_at,omitempty"`
+
+	// Phase The step the state belongs to. A schedule with unpublish_at returns to pending in the unpublish phase after its content is published.
+	Phase         SchedulePhase      `json:"phase"`
+	PublishAt     time.Time          `json:"publish_at"`
+	State         ScheduleState      `json:"state"`
+	TranslationId openapi_types.UUID `json:"translation_id"`
+	UnpublishAt   *time.Time         `json:"unpublish_at,omitempty"`
 }
+
+// SchedulePhase The step the state belongs to. A schedule with unpublish_at returns to pending in the unpublish phase after its content is published.
+type SchedulePhase string
 
 // ScheduleState defines model for Schedule.State.
 type ScheduleState string
@@ -4152,7 +4176,7 @@ type ClientInterface interface {
 	// Corresponds with POST /publishing/schedules (the `CreatePublishingSchedule` operationId).
 	CreatePublishingSchedule(ctx context.Context, body CreatePublishingScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CancelPublishingSchedule Cancel a pending publication schedule.
+	// CancelPublishingSchedule Cancel a pending publication schedule. In the unpublish phase the content stays published.
 	//
 	// Corresponds with DELETE /publishing/schedules/{schedule_id} (the `CancelPublishingSchedule` operationId).
 	CancelPublishingSchedule(ctx context.Context, scheduleId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6561,7 +6585,7 @@ func (c *Client) CreatePublishingSchedule(ctx context.Context, body CreatePublis
 	return c.Client.Do(req)
 }
 
-// CancelPublishingSchedule Cancel a pending publication schedule.
+// CancelPublishingSchedule Cancel a pending publication schedule. In the unpublish phase the content stays published.
 //
 // Corresponds with DELETE /publishing/schedules/{schedule_id} (the `CancelPublishingSchedule` operationId).
 func (c *Client) CancelPublishingSchedule(ctx context.Context, scheduleId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12520,7 +12544,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /publishing/schedules (the `CreatePublishingSchedule` operationId).
 	CreatePublishingScheduleWithResponse(ctx context.Context, body CreatePublishingScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePublishingScheduleResponse, error)
 
-	// CancelPublishingScheduleWithResponse Cancel a pending publication schedule.
+	// CancelPublishingScheduleWithResponse Cancel a pending publication schedule. In the unpublish phase the content stays published.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -21250,7 +21274,7 @@ func (c *ClientWithResponses) CreatePublishingScheduleWithResponse(ctx context.C
 	return ParseCreatePublishingScheduleResponse(rsp)
 }
 
-// CancelPublishingScheduleWithResponse Cancel a pending publication schedule.
+// CancelPublishingScheduleWithResponse Cancel a pending publication schedule. In the unpublish phase the content stays published.
 //
 // Returns a wrapper object for the known response body format(s).
 //

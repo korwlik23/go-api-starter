@@ -94,6 +94,8 @@ type scheduleRepositoryFake struct {
 	due         []publishingdomain.PublicationSchedule
 	createCalls int
 	finished    ports.ScheduleFinishCommand
+	finishErr   error
+	superseded  string
 }
 
 func (repository *scheduleRepositoryFake) Create(context.Context, ports.ScheduleCreateCommand) error {
@@ -120,6 +122,10 @@ func (repository *scheduleRepositoryFake) ClaimDue(context.Context, time.Time, t
 }
 func (repository *scheduleRepositoryFake) Finish(_ context.Context, command ports.ScheduleFinishCommand) error {
 	repository.finished = command
+	return repository.finishErr
+}
+func (repository *scheduleRepositoryFake) CancelTakedowns(_ context.Context, command ports.CancelTakedownsCommand) error {
+	repository.superseded = command.TranslationID
 	return nil
 }
 

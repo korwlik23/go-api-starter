@@ -30,9 +30,20 @@ type ScheduleFinishCommand struct {
 	ScheduleID       string
 	ExpectedAttempts int
 	State            publishingdomain.ScheduleState
-	FailureReason    string
-	NextAttemptAt    *time.Time
-	FinishedAt       time.Time
+	// Phase is the step that ran. NextPhase, when set, is the step to wait for.
+	Phase         publishingdomain.SchedulePhase
+	NextPhase     publishingdomain.SchedulePhase
+	FailureReason string
+	// NextAttemptAt delays a retry. The times the user chose stay unchanged.
+	NextAttemptAt *time.Time
+	FinishedAt    time.Time
+}
+
+type CancelTakedownsCommand struct {
+	AccountID     string
+	TranslationID string
+	ExceptID      string
+	CanceledAt    time.Time
 }
 
 type ScheduleListQuery struct {
@@ -51,6 +62,8 @@ type ScheduleRepository interface {
 	Cancel(context.Context, ScheduleCancelCommand) error
 	ClaimDue(context.Context, time.Time, time.Time, int) ([]publishingdomain.PublicationSchedule, error)
 	Finish(context.Context, ScheduleFinishCommand) error
+	// CancelTakedowns cancels the waiting takedowns of older schedules.
+	CancelTakedowns(context.Context, CancelTakedownsCommand) error
 }
 
 func ValidateScheduleFinish(command ScheduleFinishCommand) error {

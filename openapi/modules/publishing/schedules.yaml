@@ -54,7 +54,7 @@ paths:
   /publishing/schedules/{schedule_id}:
     delete:
       tags: [Publishing]
-      summary: Cancel a pending publication schedule.
+      summary: Cancel a pending publication schedule. In the unpublish phase the content stays published.
       operationId: cancelPublishingSchedule
       x-surfaces: [admin]
       x-required-permission: publishing.pages.publish.any
@@ -97,7 +97,7 @@ components:
     Schedule:
       type: object
       additionalProperties: false
-      required: [id, account_id, translation_id, publish_at, expected_version, idempotency_key, state, attempts]
+      required: [id, account_id, translation_id, publish_at, expected_version, idempotency_key, state, phase, attempts]
       properties:
         id: {type: string, format: uuid}
         account_id: {type: string, format: uuid}
@@ -107,4 +107,8 @@ components:
         expected_version: {type: integer, minimum: 1}
         idempotency_key: {type: string}
         state: {type: string, enum: [pending, leased, succeeded, failed, canceled]}
+        phase:
+          type: string
+          enum: [publish, unpublish]
+          description: The step the state belongs to. A schedule with unpublish_at returns to pending in the unpublish phase after its content is published.
         attempts: {type: integer, minimum: 0}

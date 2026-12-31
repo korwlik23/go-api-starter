@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -49,6 +50,9 @@ type scheduledTranslationRecord struct {
 	Version   int64         `gorm:"column:version"`
 }
 
+// Execute publishes or takes down the content of a schedule. It is safe to
+// repeat: a worker may have stopped after the change and before its result was
+// stored.
 func (executor *schedulePublicationExecutor) Execute(
 	ctx context.Context,
 	schedule publishingdomain.PublicationSchedule,
@@ -58,6 +62,11 @@ func (executor *schedulePublicationExecutor) Execute(
 		ctx == nil || strings.TrimSpace(schedule.AccountID) == "" ||
 		strings.TrimSpace(schedule.TranslationID) == "" || schedule.ExpectedVersion < 1 {
 		return errInvalidScheduleExecutor
+	}
+	from, to := publishingdomain.StatusScheduled, publishingdomain.StatusPublished
+	takedown := schedule.Phase == publishingdomain.PhaseUnpublish
+	if takedown {
+		from, to = publishingdomain.StatusPublished, publishingdomain.StatusArchived
 	}
 	var detail ports.ContentDetail
 	err := executor.transactions.WithinTransaction(ctx, func(transactionContext context.Context) error {
@@ -77,16 +86,23 @@ func (executor *schedulePublicationExecutor) Execute(
 		result := connection.Table("content_translations").Select("content_id, locale_id, status, version").Where(
 			"account_id = ? AND id = ? AND deleted_at IS NULL", accountID, translationID,
 		).Limit(1).Scan(&record)
-		if result.Error != nil || result.RowsAffected != 1 || record.ContentID.String() == "" || record.LocaleID.String() == "" {
-			return ports.ErrScheduleNotFound
+		if result.Error != nil {
+			return fmt.Errorf("read scheduled translation: %w", result.Error)
 		}
-		if publishingdomain.Status(record.Status) == publishingdomain.StatusPublished &&
-			record.Version == schedule.ExpectedVersion+1 {
-			// Already published: a worker stopped before it recorded the result.
+		if takedown && (result.RowsAffected == 0 || publishingdomain.Status(record.Status) != from) {
+			// Nothing is public anymore: it was edited, archived or deleted.
 			return nil
 		}
-		if publishingdomain.Status(record.Status) != publishingdomain.StatusScheduled || record.Version != schedule.ExpectedVersion {
-			return ports.ErrScheduleConflict
+		if result.RowsAffected == 0 {
+			return ports.ErrScheduleNotFound
+		}
+		if !takedown {
+			if publishingdomain.Status(record.Status) == to && record.Version == schedule.ExpectedVersion+1 {
+				return nil
+			}
+			if publishingdomain.Status(record.Status) != from || record.Version != schedule.ExpectedVersion {
+				return ports.ErrScheduleConflict
+			}
 		}
 		now := executor.now().UTC()
 		if now.IsZero() {
@@ -99,8 +115,8 @@ func (executor *schedulePublicationExecutor) Execute(
 		detail, err = executor.workflow.Transition(transactionContext, ports.WorkflowTransitionCommand{
 			AccountID: schedule.AccountID, ContentID: record.ContentID.String(),
 			TranslationID: schedule.TranslationID, LocaleID: record.LocaleID.String(),
-			ExpectedVersion: record.Version, FromStatus: publishingdomain.StatusScheduled,
-			ToStatus: publishingdomain.StatusPublished, UpdatedAt: now,
+			ExpectedVersion: record.Version, FromStatus: from,
+			ToStatus: to, UpdatedAt: now,
 		})
 		if err != nil {
 			return err
@@ -108,21 +124,21 @@ func (executor *schedulePublicationExecutor) Execute(
 		if err := publishingapplication.PublishStatusChange(transactionContext, executor.events, publishingapplication.StatusChange{
 			AccountID: schedule.AccountID, ContentID: record.ContentID.String(),
 			TranslationID: schedule.TranslationID, LocaleID: record.LocaleID.String(),
-			From: publishingdomain.StatusScheduled, To: publishingdomain.StatusPublished,
+			From: from, To: to,
 		}); err != nil {
 			return err
 		}
 		return executor.workflow.AppendEvent(transactionContext, ports.WorkflowEvent{
 			ID: eventID, AccountID: schedule.AccountID, ContentID: record.ContentID.String(),
 			TranslationID: schedule.TranslationID, ActorID: eventID,
-			FromStatus: publishingdomain.StatusScheduled, ToStatus: publishingdomain.StatusPublished,
+			FromStatus: from, ToStatus: to,
 			RequestID: "publishing.schedule." + schedule.ID, OccurredAt: now,
 		})
 	})
 	if err != nil {
 		return err
 	}
-	if executor.invalidator != nil {
+	if executor.invalidator != nil && detail.ContentID != "" {
 		_ = executor.invalidator.InvalidateAfterCommit(ctx, publishingapplication.CacheInvalidationEvent{
 			Namespace: "publishing.content", AccountID: schedule.AccountID,
 			ContentID: detail.ContentID, LocaleID: detail.LocaleID,

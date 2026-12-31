@@ -67,6 +67,10 @@ func TestM3A2PublishingMigrationCatalog(t *testing.T) {
 			"publishing_preview_tokens_hash_index",
 			"publishing_preview_tokens_revision_fk",
 		},
+		"000009_add_schedule_phase.sql": {
+			"ADD COLUMN phase",
+			"publication_schedules_phase_valid",
+		},
 	}
 
 	for dialect, bundle := range module.Bundles {

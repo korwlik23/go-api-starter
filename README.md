@@ -221,6 +221,12 @@ ids, paths, emails or addresses. `/livez` and `/readyz` are not counted.
 Every API process also runs background work, every 5 seconds: it delivers domain events and publishes
 scheduled content. No separate worker is needed, and several instances can run at the same time.
 
+A schedule with `unpublish_at` first publishes its content and then waits, in phase `unpublish`, to archive
+it. The takedown applies to whatever version is public at that time, and it is retried until it succeeds.
+Canceling the schedule in that phase keeps the content online. A newer schedule for the same content
+replaces a waiting takedown. Content whose end time passed before it could be published stays offline and
+its schedule fails.
+
 Modules announce changes through `internal/platform/events`. An event is stored in `outbox_events` in the
 transaction of the change, so it exists exactly when the change was committed.
 

@@ -17,6 +17,15 @@ const (
 	ScheduleCanceled  ScheduleState = "canceled"
 )
 
+// SchedulePhase is the step a schedule waits for. A schedule with an end time
+// returns to pending after it published, now in PhaseUnpublish.
+type SchedulePhase string
+
+const (
+	PhasePublish   SchedulePhase = "publish"
+	PhaseUnpublish SchedulePhase = "unpublish"
+)
+
 var (
 	ErrInvalidPublicationSchedule = errors.New("publishing: invalid publication schedule")
 	scheduleKeyPattern            = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
@@ -31,6 +40,7 @@ type PublicationSchedule struct {
 	ExpectedVersion int64
 	IdempotencyKey  string
 	State           ScheduleState
+	Phase           SchedulePhase
 	LeaseUntil      *time.Time
 	Attempts        int
 	FailureReason   string
@@ -45,6 +55,7 @@ type PublicationScheduleInput struct {
 	ExpectedVersion int64
 	IdempotencyKey  string
 	State           ScheduleState
+	Phase           SchedulePhase
 	LeaseUntil      *time.Time
 	Attempts        int
 	FailureReason   string
@@ -55,11 +66,16 @@ func NewPublicationSchedule(input PublicationScheduleInput) (PublicationSchedule
 	if state == "" {
 		state = SchedulePending
 	}
+	phase := input.Phase
+	if phase == "" {
+		phase = PhasePublish
+	}
 	if !validIdentity(input.ID) ||
 		!validIdentity(input.AccountID) ||
 		!validIdentity(input.TranslationID) ||
 		input.PublishAt.IsZero() ||
 		(input.UnpublishAt != nil && !input.UnpublishAt.After(input.PublishAt)) ||
+		(phase != PhasePublish && (phase != PhaseUnpublish || input.UnpublishAt == nil)) ||
 		input.ExpectedVersion <= 0 ||
 		!scheduleKeyPattern.MatchString(input.IdempotencyKey) ||
 		!validScheduleState(state) || input.Attempts < 0 ||
@@ -76,6 +92,7 @@ func NewPublicationSchedule(input PublicationScheduleInput) (PublicationSchedule
 		ExpectedVersion: input.ExpectedVersion,
 		IdempotencyKey:  input.IdempotencyKey,
 		State:           state,
+		Phase:           phase,
 		LeaseUntil:      cloneTime(input.LeaseUntil),
 		Attempts:        input.Attempts,
 		FailureReason:   input.FailureReason,

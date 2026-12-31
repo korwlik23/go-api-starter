@@ -2,6 +2,7 @@ package schedules
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -9,6 +10,11 @@ import (
 	"github.com/korwlik23/go-api-starter/internal/modules/publishing/ports"
 )
 
+var errEndTimePassed = errors.New("the end time passed before the content was published")
+
+// RunDue publishes content whose time has come and takes down content whose
+// end time has passed. One schedule that cannot be stored does not stop the
+// others.
 func (service *Service) RunDue(ctx context.Context, input RunDueInput) (RunDueResult, error) {
 	if service == nil || ctx == nil || input.Limit < 1 || input.Limit > 100 {
 		return RunDueResult{}, ErrInvalidScheduleCommand
@@ -22,54 +28,84 @@ func (service *Service) RunDue(ctx context.Context, input RunDueInput) (RunDueRe
 		return RunDueResult{}, err
 	}
 	result := RunDueResult{Claimed: len(schedules)}
+	var failures error
 	for _, schedule := range schedules {
-		executeErr := service.dependencies.Executor.Execute(ctx, schedule)
-		if executeErr == nil {
-			finishErr := service.dependencies.Repository.Finish(ctx, ports.ScheduleFinishCommand{
-				AccountID: schedule.AccountID, ScheduleID: schedule.ID, ExpectedAttempts: schedule.Attempts,
-				State: publishingdomain.ScheduleSucceeded, FinishedAt: now,
-			})
-			if finishErr != nil {
-				return result, finishErr
-			}
-			result.Succeeded++
-			if err := service.dependencies.Auditor.RecordScheduleChange(ctx, ScheduleAuditEvent{
-				AccountID: schedule.AccountID, Action: "publishing.schedule.succeeded",
-				ScheduleID: schedule.ID, TranslationID: schedule.TranslationID,
-				State: publishingdomain.ScheduleSucceeded, Attempts: schedule.Attempts,
-			}); err != nil {
-				return result, err
-			}
+		outcome := service.execute(ctx, schedule, now)
+		if err := service.store(ctx, schedule, outcome); err != nil {
+			failures = errors.Join(failures, err)
 			continue
 		}
-		state := publishingdomain.SchedulePending
-		result.Retried++
-		if schedule.Attempts >= service.dependencies.MaxAttempts {
-			state = publishingdomain.ScheduleFailed
-			result.Retried--
+		switch {
+		case outcome.FailureReason == "":
+			result.Succeeded++
+		case outcome.State == publishingdomain.ScheduleFailed:
 			result.Failed++
-		}
-		reason := sanitizeFailure(executeErr)
-		var next *time.Time
-		if state == publishingdomain.SchedulePending {
-			candidate := now.Add(backoff(schedule.Attempts))
-			next = &candidate
-		}
-		if err := service.dependencies.Repository.Finish(ctx, ports.ScheduleFinishCommand{
-			AccountID: schedule.AccountID, ScheduleID: schedule.ID, ExpectedAttempts: schedule.Attempts,
-			State: state, FailureReason: reason, NextAttemptAt: next, FinishedAt: now,
-		}); err != nil {
-			return result, err
-		}
-		if err := service.dependencies.Auditor.RecordScheduleChange(ctx, ScheduleAuditEvent{
-			AccountID: schedule.AccountID, Action: "publishing.schedule.failed",
-			ScheduleID: schedule.ID, TranslationID: schedule.TranslationID,
-			State: state, Attempts: schedule.Attempts,
-		}); err != nil {
-			return result, err
+		default:
+			result.Retried++
 		}
 	}
-	return result, nil
+	return result, failures
+}
+
+func (service *Service) execute(
+	ctx context.Context,
+	schedule publishingdomain.PublicationSchedule,
+	now time.Time,
+) ports.ScheduleFinishCommand {
+	outcome := ports.ScheduleFinishCommand{
+		AccountID: schedule.AccountID, ScheduleID: schedule.ID, ExpectedAttempts: schedule.Attempts,
+		Phase: schedule.Phase, State: publishingdomain.ScheduleSucceeded, FinishedAt: now,
+	}
+	takedown := schedule.Phase == publishingdomain.PhaseUnpublish
+	if !takedown && schedule.UnpublishAt != nil && !now.Before(*schedule.UnpublishAt) {
+		outcome.State, outcome.FailureReason = publishingdomain.ScheduleFailed, errEndTimePassed.Error()
+		return outcome
+	}
+	err := service.dependencies.Executor.Execute(ctx, schedule)
+	switch {
+	case err == nil && !takedown && schedule.UnpublishAt != nil:
+		outcome.State, outcome.NextPhase = publishingdomain.SchedulePending, publishingdomain.PhaseUnpublish
+	case err == nil:
+	case !takedown && schedule.Attempts >= service.dependencies.MaxAttempts:
+		outcome.State, outcome.FailureReason = publishingdomain.ScheduleFailed, sanitizeFailure(err)
+	default:
+		// A takedown never gives up: its content is still public.
+		next := now.Add(backoff(schedule.Attempts))
+		outcome.State, outcome.FailureReason, outcome.NextAttemptAt = publishingdomain.SchedulePending, sanitizeFailure(err), &next
+	}
+	return outcome
+}
+
+func (service *Service) store(
+	ctx context.Context,
+	schedule publishingdomain.PublicationSchedule,
+	outcome ports.ScheduleFinishCommand,
+) error {
+	action := "publishing.schedule.succeeded"
+	switch {
+	case outcome.FailureReason != "":
+		action = "publishing.schedule.failed"
+	case schedule.Phase == publishingdomain.PhaseUnpublish:
+		action = "publishing.schedule.unpublished"
+	}
+	return service.runMutation(ctx, func(operationContext context.Context) error {
+		if err := service.dependencies.Repository.Finish(operationContext, outcome); err != nil {
+			return err
+		}
+		if action == "publishing.schedule.succeeded" {
+			// The newest schedule decides when this content comes down.
+			if err := service.dependencies.Repository.CancelTakedowns(operationContext, ports.CancelTakedownsCommand{
+				AccountID: schedule.AccountID, TranslationID: schedule.TranslationID,
+				ExceptID: schedule.ID, CanceledAt: outcome.FinishedAt,
+			}); err != nil {
+				return err
+			}
+		}
+		return service.dependencies.Auditor.RecordScheduleChange(operationContext, ScheduleAuditEvent{
+			AccountID: schedule.AccountID, Action: action, ScheduleID: schedule.ID,
+			TranslationID: schedule.TranslationID, State: outcome.State, Attempts: schedule.Attempts,
+		})
+	})
 }
 
 func backoff(attempts int) time.Duration {
@@ -83,13 +119,12 @@ func backoff(attempts int) time.Duration {
 }
 
 func sanitizeFailure(err error) string {
-	if err == nil {
-		return ""
+	value := strings.TrimSpace(strings.NewReplacer("\r", " ", "\n", " ").Replace(err.Error()))
+	if value == "" {
+		return "unknown failure"
 	}
-	value := strings.TrimSpace(err.Error())
-	value = strings.ReplaceAll(strings.ReplaceAll(value, "\r", " "), "\n", " ")
 	if len(value) > 2000 {
-		return value[:2000]
+		return strings.ToValidUTF8(value[:2000], "")
 	}
 	return value
 }

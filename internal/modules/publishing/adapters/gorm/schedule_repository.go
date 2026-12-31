@@ -12,6 +12,8 @@ import (
 	gormdb "gorm.io/gorm"
 )
 
+const scheduleColumns = "id, account_id, translation_id, publish_at, unpublish_at, expected_version, idempotency_key, state, phase, lease_until, attempts, failure_reason"
+
 type ScheduleRepository struct {
 	db          *gormdb.DB
 	connections database.ConnectionProvider
@@ -27,6 +29,7 @@ type scheduleRecord struct {
 	ExpectedVersion int64         `gorm:"column:expected_version"`
 	IdempotencyKey  string        `gorm:"column:idempotency_key"`
 	State           string        `gorm:"column:state"`
+	Phase           string        `gorm:"column:phase"`
 	LeaseUntil      *time.Time    `gorm:"column:lease_until"`
 	Attempts        int           `gorm:"column:attempts"`
 	FailureReason   string        `gorm:"column:failure_reason"`
@@ -101,7 +104,7 @@ func (repository *ScheduleRepository) FindByIdempotency(ctx context.Context, acc
 	}
 	var record scheduleRecord
 	result := db.WithContext(ctx).Table("publication_schedules").Select(
-		"id, account_id, translation_id, publish_at, unpublish_at, expected_version, idempotency_key, state, lease_until, attempts, failure_reason",
+		scheduleColumns,
 	).Where("account_id = ? AND idempotency_key = ?", encoded, key).Limit(1).Scan(&record)
 	if result.Error != nil {
 		return publishingdomain.PublicationSchedule{}, fmt.Errorf("find publication schedule: %w", result.Error)
@@ -126,7 +129,7 @@ func (repository *ScheduleRepository) List(ctx context.Context, query ports.Sche
 	}
 	var records []scheduleRecord
 	if err := db.WithContext(ctx).Table("publication_schedules").Select(
-		"id, account_id, translation_id, publish_at, unpublish_at, expected_version, idempotency_key, state, lease_until, attempts, failure_reason",
+		scheduleColumns,
 	).Where("account_id = ?", accountID).Order("publish_at DESC, id DESC").Limit(query.Limit).Find(&records).Error; err != nil {
 		return ports.SchedulePage{}, fmt.Errorf("list publication schedules: %w", err)
 	}
@@ -171,8 +174,9 @@ func (repository *ScheduleRepository) Cancel(ctx context.Context, command ports.
 // stopped before it finished.
 func dueSchedules(db *gormdb.DB, now time.Time) *gormdb.DB {
 	return db.Table("publication_schedules").Where(
-		"state IN ? AND publish_at <= ? AND (lease_until IS NULL OR lease_until < ?)",
-		[]publishingdomain.ScheduleState{publishingdomain.SchedulePending, publishingdomain.ScheduleLeased}, now, now,
+		"state IN ? AND publish_at <= ? AND (phase = ? OR unpublish_at <= ?) AND (lease_until IS NULL OR lease_until < ?)",
+		[]publishingdomain.ScheduleState{publishingdomain.SchedulePending, publishingdomain.ScheduleLeased},
+		now, publishingdomain.PhasePublish, now, now,
 	)
 }
 
@@ -186,7 +190,7 @@ func (repository *ScheduleRepository) ClaimDue(ctx context.Context, now, leaseUn
 	}
 	var records []scheduleRecord
 	if err := dueSchedules(db, now).Select(
-		"id, account_id, translation_id, publish_at, unpublish_at, expected_version, idempotency_key, state, lease_until, attempts, failure_reason",
+		scheduleColumns,
 	).
 		Order("publish_at ASC, id ASC").Limit(limit).Find(&records).Error; err != nil {
 		return nil, fmt.Errorf("claim due schedules: %w", err)
@@ -234,9 +238,15 @@ func (repository *ScheduleRepository) Finish(ctx context.Context, command ports.
 	}
 	values := map[string]any{"state": command.State, "lease_until": nil, "failure_reason": command.FailureReason, "updated_at": command.FinishedAt.UTC()}
 	if command.NextAttemptAt != nil {
-		values["publish_at"] = command.NextAttemptAt.UTC()
+		values["lease_until"] = command.NextAttemptAt.UTC()
 	}
-	result := db.Table("publication_schedules").Where("account_id = ? AND id = ? AND state = ? AND attempts = ?", accountID, scheduleID, publishingdomain.ScheduleLeased, command.ExpectedAttempts).Updates(values)
+	if command.NextPhase != "" {
+		values["phase"], values["attempts"] = command.NextPhase, 0
+	}
+	result := db.Table("publication_schedules").Where(
+		"account_id = ? AND id = ? AND state = ? AND phase = ? AND attempts = ?",
+		accountID, scheduleID, publishingdomain.ScheduleLeased, command.Phase, command.ExpectedAttempts,
+	).Updates(values)
 	if result.Error != nil {
 		return fmt.Errorf("finish publication schedule: %w", result.Error)
 	}
@@ -246,11 +256,36 @@ func (repository *ScheduleRepository) Finish(ctx context.Context, command ports.
 	return nil
 }
 
+func (repository *ScheduleRepository) CancelTakedowns(ctx context.Context, command ports.CancelTakedownsCommand) error {
+	db, err := repository.connection(ctx)
+	if err != nil {
+		return err
+	}
+	ids := make([]any, 0, 3)
+	for _, id := range []string{command.AccountID, command.TranslationID, command.ExceptID} {
+		encoded, err := databaseid.Encode(repository.dialect, id)
+		if err != nil {
+			return ports.ErrInvalidScheduleRepository
+		}
+		ids = append(ids, encoded)
+	}
+	if err := db.Table("publication_schedules").
+		Where("account_id = ? AND translation_id = ? AND id <> ?", ids...).
+		Where("phase = ? AND state = ?", publishingdomain.PhaseUnpublish, publishingdomain.SchedulePending).
+		Updates(map[string]any{
+			"state": publishingdomain.ScheduleCanceled, "lease_until": nil, "updated_at": command.CanceledAt.UTC(),
+		}).Error; err != nil {
+		return fmt.Errorf("cancel older takedowns: %w", err)
+	}
+	return nil
+}
+
 func mapScheduleRecord(record scheduleRecord) (publishingdomain.PublicationSchedule, error) {
 	schedule, err := publishingdomain.NewPublicationSchedule(publishingdomain.PublicationScheduleInput{
 		ID: record.ID.String(), AccountID: record.AccountID.String(), TranslationID: record.TranslationID.String(),
 		PublishAt: record.PublishAt, UnpublishAt: record.UnpublishAt, ExpectedVersion: record.ExpectedVersion,
 		IdempotencyKey: record.IdempotencyKey, State: publishingdomain.ScheduleState(record.State),
+		Phase:      publishingdomain.SchedulePhase(record.Phase),
 		LeaseUntil: record.LeaseUntil, Attempts: record.Attempts, FailureReason: record.FailureReason,
 	})
 	if err != nil {

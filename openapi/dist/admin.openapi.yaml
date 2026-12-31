@@ -3155,7 +3155,7 @@ paths:
       security:
         - CSRFToken: []
           SessionCookie: []
-      summary: Cancel a pending publication schedule.
+      summary: Cancel a pending publication schedule. In the unpublish phase the content stays published.
       tags:
         - Publishing
       x-required-permission: publishing.pages.publish.any
@@ -6261,6 +6261,12 @@ components:
           type: string
         idempotency_key:
           type: string
+        phase:
+          description: The step the state belongs to. A schedule with unpublish_at returns to pending in the unpublish phase after its content is published.
+          enum:
+            - publish
+            - unpublish
+          type: string
         publish_at:
           format: date-time
           type: string
@@ -6286,6 +6292,7 @@ components:
         - expected_version
         - idempotency_key
         - state
+        - phase
         - attempts
       type: object
     ScheduleListResponse:
