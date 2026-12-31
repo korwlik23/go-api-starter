@@ -51,7 +51,7 @@ func TestAuthorizationCompositionRegistersProtectedReadRoutes(t *testing.T) {
 	})
 
 	require.ElementsMatch(t, []string{
-		"GET /api/v1/account",
+		"GET /api/v1/accounts/current",
 		"GET /api/v1/authorization/effective-permissions",
 		"GET /api/v1/operations/modules",
 		"GET /api/v1/authorization/roles",
@@ -101,7 +101,7 @@ func TestAuthorizationCompositionAppliesIdentitySecurityBeforePermissionGuards(
 		csrf:         func(ctx *gin.Context) { ctx.Next() },
 	})
 
-	request := httptest.NewRequest(nethttp.MethodGet, "/api/v1/account", nil)
+	request := httptest.NewRequest(nethttp.MethodGet, "/api/v1/accounts/current", nil)
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
 
