@@ -66,7 +66,11 @@ func TestModuleMatrixRunsTheRealAPI(t *testing.T) {
 					default:
 						// A search needs a real language and something to look for.
 						path := strings.Replace(route.Path, "/public/search/:locale", "/public/search/th?q=home", 1)
-						require.Equal(t, http.StatusOK, matrixStatus(t, address, route.Method, path), "%s %s is public", route.Method, route.Path)
+						want := http.StatusOK
+						if route.Method != http.MethodGet {
+							want = http.StatusBadRequest // the matrix sends no body
+						}
+						require.Equal(t, want, matrixStatus(t, address, route.Method, path), "%s %s is public", route.Method, route.Path)
 					}
 				}
 			}

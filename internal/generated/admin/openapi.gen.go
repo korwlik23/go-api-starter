@@ -1710,6 +1710,31 @@ type AdminUserUpdateRequest struct {
 // AdminUserUpdateRequestStatus defines model for AdminUserUpdateRequest.Status.
 type AdminUserUpdateRequestStatus string
 
+// AnalyticsDay defines model for AnalyticsDay.
+type AnalyticsDay struct {
+	Date  openapi_types.Date `json:"date"`
+	Views int64              `json:"views"`
+}
+
+// AnalyticsPage defines model for AnalyticsPage.
+type AnalyticsPage struct {
+	Locale string `json:"locale"`
+
+	// Path The address, or * for pages beyond the daily limit of 2,000 different ones.
+	Path  string `json:"path"`
+	Views int64  `json:"views"`
+}
+
+// AnalyticsReport defines model for AnalyticsReport.
+type AnalyticsReport struct {
+	// Days Every day of the range, oldest first.
+	Days  []AnalyticsDay     `json:"days"`
+	From  openapi_types.Date `json:"from"`
+	Pages []AnalyticsPage    `json:"pages"`
+	To    openapi_types.Date `json:"to"`
+	Total int64              `json:"total"`
+}
+
 // Asset defines model for Asset.
 type Asset struct {
 	AccountId    openapi_types.UUID `json:"account_id"`
@@ -3199,6 +3224,12 @@ type ListAccountMembershipsParams struct {
 // ListAccountMembershipsParamsStatus defines parameters for ListAccountMemberships.
 type ListAccountMembershipsParamsStatus string
 
+// GetAnalyticsReportParams defines parameters for GetAnalyticsReport.
+type GetAnalyticsReportParams struct {
+	// Days How many days to report, today included.
+	Days *int `form:"days,omitempty" json:"days,omitempty"`
+}
+
 // ListAuditEventsParams defines parameters for ListAuditEvents.
 type ListAuditEventsParams struct {
 	Cursor  *string `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -3785,6 +3816,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /accounts/{account_id}/memberships/{membership_id}/status (the `UpdateMembershipStatus` operationId).
 	UpdateMembershipStatus(ctx context.Context, accountId string, membershipId string, body UpdateMembershipStatusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAnalyticsReport Read page views of the public site.
+	//
+	// Corresponds with GET /analytics/report (the `GetAnalyticsReport` operationId).
+	GetAnalyticsReport(ctx context.Context, params *GetAnalyticsReportParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAPIKeys List the caller's own API keys in the current account.
 	//
@@ -4968,6 +5004,21 @@ func (c *Client) UpdateMembershipStatusWithBody(ctx context.Context, accountId s
 // Corresponds with PATCH /accounts/{account_id}/memberships/{membership_id}/status (the `UpdateMembershipStatus` operationId).
 func (c *Client) UpdateMembershipStatus(ctx context.Context, accountId string, membershipId string, body UpdateMembershipStatusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateMembershipStatusRequest(c.Server, accountId, membershipId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAnalyticsReport Read page views of the public site.
+//
+// Corresponds with GET /analytics/report (the `GetAnalyticsReport` operationId).
+func (c *Client) GetAnalyticsReport(ctx context.Context, params *GetAnalyticsReportParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAnalyticsReportRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -7977,6 +8028,60 @@ func NewUpdateMembershipStatusRequestWithBody(server string, accountId string, m
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetAnalyticsReportRequest constructs an http.Request for the GetAnalyticsReport method
+func NewGetAnalyticsReportRequest(server string, params *GetAnalyticsReportParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/analytics/report")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Days != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "days", *params.Days, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -13235,6 +13340,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /accounts/{account_id}/memberships/{membership_id}/status (the `UpdateMembershipStatus` operationId).
 	UpdateMembershipStatusWithResponse(ctx context.Context, accountId string, membershipId string, body UpdateMembershipStatusJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMembershipStatusResponse, error)
 
+	// GetAnalyticsReportWithResponse Read page views of the public site.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /analytics/report (the `GetAnalyticsReport` operationId).
+	GetAnalyticsReportWithResponse(ctx context.Context, params *GetAnalyticsReportParams, reqEditors ...RequestEditorFn) (*GetAnalyticsReportResponse, error)
+
 	// ListAPIKeysWithResponse List the caller's own API keys in the current account.
 	//
 	// Available only when MODULES_ENABLED includes api_keys. Secrets are never returned.
@@ -14663,6 +14775,68 @@ func (r UpdateMembershipStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateMembershipStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAnalyticsReportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AnalyticsReport
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAnalyticsReportResponse) GetJSON200() *AnalyticsReport {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetAnalyticsReportResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetAnalyticsReportResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetAnalyticsReportResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAnalyticsReportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAnalyticsReportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAnalyticsReportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAnalyticsReportResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -22432,6 +22606,19 @@ func (c *ClientWithResponses) UpdateMembershipStatusWithResponse(ctx context.Con
 	return ParseUpdateMembershipStatusResponse(rsp)
 }
 
+// GetAnalyticsReportWithResponse Read page views of the public site.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /analytics/report (the `GetAnalyticsReport` operationId).
+func (c *ClientWithResponses) GetAnalyticsReportWithResponse(ctx context.Context, params *GetAnalyticsReportParams, reqEditors ...RequestEditorFn) (*GetAnalyticsReportResponse, error) {
+	rsp, err := c.GetAnalyticsReport(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAnalyticsReportResponse(rsp)
+}
+
 // ListAPIKeysWithResponse List the caller's own API keys in the current account.
 //
 // Available only when MODULES_ENABLED includes api_keys. Secrets are never returned.
@@ -24846,6 +25033,53 @@ func ParseUpdateMembershipStatusResponse(rsp *http.Response) (*UpdateMembershipS
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAnalyticsReportResponse parses an HTTP response from a GetAnalyticsReportWithResponse call
+func ParseGetAnalyticsReportResponse(rsp *http.Response) (*GetAnalyticsReportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAnalyticsReportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AnalyticsReport
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	}
 

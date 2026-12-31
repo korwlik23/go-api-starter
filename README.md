@@ -192,6 +192,27 @@ the application database. Existing content is indexed in the background after th
 - Another engine can replace the index by implementing `ports.SearchIndex`.
 - The same existing-install limit as API keys applies to the two `search.index` permissions.
 
+## Analytics (optional module)
+
+Off by default. Set `MODULES_ENABLED=analytics`, then run migrations. The site then asks visitors for consent and reports
+the pages of those who agree.
+
+| Route | Permission |
+|---|---|
+| `GET /api/v1/public/analytics` | public, answers only while the module is on |
+| `POST /api/v1/public/analytics/views` | public, needs `"consent": "granted"` |
+| `GET /api/v1/analytics/report?days=` | `analytics.reports.read.system`, 1 to 366 days |
+
+- One row holds the total of one page in one language on one day (UTC). No address, browser name, cookie, visitor or
+  session is stored, and the query of an address is dropped because it may hold personal data. Visitors are therefore not
+  counted, only views.
+- Browsers that name themselves as crawlers or tools are ignored. Others are counted, and anyone can send views, so the
+  numbers are an indication.
+- Limits: 60 views per minute per client (set `TRUSTED_PROXY_CIDRS` behind a proxy) and 2,000 different pages a day; more
+  are counted together as `*`.
+- Totals older than `ANALYTICS_RETENTION_DAYS` (400) are deleted every hour.
+- The same existing-install limit as API keys applies to the permission.
+
 ## Import and export (optional module)
 
 Off by default. Set `MODULES_ENABLED=import_export`, then run migrations. It moves content and settings between

@@ -61,6 +61,54 @@ paths:
       summary: Read a versioned translation category for an enabled locale.
       tags:
         - Localization
+  /public/analytics:
+    get:
+      description: Available only when MODULES_ENABLED includes analytics; otherwise 404. The site asks visitors for consent only when this answers.
+      operationId: getPublicAnalyticsStatus
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicAnalyticsStatus'
+          description: Page views are counted after consent.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security: []
+      summary: Tell whether page views are counted.
+      tags:
+        - Analytics
+  /public/analytics/views:
+    post:
+      description: Counts only with consent. Adds one to the total of the page, language and day (UTC). The query of the address, the client address and the browser name are not stored. Views by crawlers are accepted and ignored.
+      operationId: recordPageView
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PageViewRequest'
+        required: true
+      responses:
+        '204':
+          description: Accepted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      security: []
+      summary: Count one page view.
+      tags:
+        - Analytics
   /public/content/{locale}/{path}:
     get:
       operationId: getPublicContent
@@ -547,6 +595,27 @@ components:
       required:
         - items
       type: object
+    PageViewRequest:
+      additionalProperties: false
+      properties:
+        consent:
+          enum:
+            - granted
+          type: string
+        locale:
+          maxLength: 35
+          minLength: 2
+          type: string
+        path:
+          description: Address within the language, for example /about.
+          maxLength: 512
+          minLength: 1
+          type: string
+      required:
+        - consent
+        - locale
+        - path
+      type: object
     PreviewExchangeRequest:
       additionalProperties: false
       properties:
@@ -638,6 +707,14 @@ components:
         - slug
         - path
         - title
+      type: object
+    PublicAnalyticsStatus:
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+      required:
+        - enabled
       type: object
     PublicBlock:
       additionalProperties: false

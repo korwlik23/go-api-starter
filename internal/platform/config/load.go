@@ -163,6 +163,9 @@ func Load(lookup LookupFunc) (Config, error) {
 	if cfg.Webhooks.EncryptionKeys, err = optionalRawValue(lookup, "WEBHOOK_ENCRYPTION_KEYS_B64"); err != nil {
 		return Config{}, err
 	}
+	if cfg.Analytics.RetentionDays, err = defaultIntValue(lookup, "ANALYTICS_RETENTION_DAYS", 400); err != nil {
+		return Config{}, err
+	}
 	if cfg.Localization.InitialLocales, err = listValue(lookup, "INITIAL_LOCALES"); err != nil {
 		return Config{}, err
 	}

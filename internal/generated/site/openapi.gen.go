@@ -50,6 +50,21 @@ func (e LocaleDirection) Valid() bool {
 	}
 }
 
+// Defines values for PageViewRequestConsent.
+const (
+	Granted PageViewRequestConsent = "granted"
+)
+
+// Valid indicates whether the value is a known member of the PageViewRequestConsent enum.
+func (e PageViewRequestConsent) Valid() bool {
+	switch e {
+	case Granted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PublicBlockType.
 const (
 	Answer     PublicBlockType = "answer"
@@ -284,6 +299,18 @@ type LocaleListResponse struct {
 	Items []Locale `json:"items"`
 }
 
+// PageViewRequest defines model for PageViewRequest.
+type PageViewRequest struct {
+	Consent PageViewRequestConsent `json:"consent"`
+	Locale  string                 `json:"locale"`
+
+	// Path Address within the language, for example /about.
+	Path string `json:"path"`
+}
+
+// PageViewRequestConsent defines model for PageViewRequest.Consent.
+type PageViewRequestConsent string
+
 // PreviewExchangeRequest defines model for PreviewExchangeRequest.
 type PreviewExchangeRequest struct {
 	Token string `json:"token"`
@@ -325,6 +352,11 @@ type PublicAlternate struct {
 	Slug          string             `json:"slug"`
 	Title         string             `json:"title"`
 	TranslationId openapi_types.UUID `json:"translation_id"`
+}
+
+// PublicAnalyticsStatus defines model for PublicAnalyticsStatus.
+type PublicAnalyticsStatus struct {
+	Enabled bool `json:"enabled"`
 }
 
 // PublicBlock defines model for PublicBlock.
@@ -570,6 +602,9 @@ type RegisterIdentityUserJSONRequestBody = RegistrationRequest
 // ResendIdentityVerificationJSONRequestBody defines body for ResendIdentityVerification for application/json ContentType.
 type ResendIdentityVerificationJSONRequestBody = VerificationResendRequest
 
+// RecordPageViewJSONRequestBody defines body for RecordPageView for application/json ContentType.
+type RecordPageViewJSONRequestBody = PageViewRequest
+
 // ExchangePublicPreviewJSONRequestBody defines body for ExchangePublicPreview for application/json ContentType.
 type ExchangePublicPreviewJSONRequestBody = PreviewExchangeRequest
 
@@ -593,6 +628,12 @@ type ServerInterface interface {
 	// GetTranslationCatalog Read a versioned translation category for an enabled locale.
 	// (GET /localization/catalog)
 	GetTranslationCatalog(c *gin.Context, params GetTranslationCatalogParams)
+	// GetPublicAnalyticsStatus Tell whether page views are counted.
+	// (GET /public/analytics)
+	GetPublicAnalyticsStatus(c *gin.Context)
+	// RecordPageView Count one page view.
+	// (POST /public/analytics/views)
+	RecordPageView(c *gin.Context)
 	// GetPublicContent Resolve one published content translation for the public site.
 	// (GET /public/content/{locale}/{path})
 	GetPublicContent(c *gin.Context, locale string, path string)
@@ -732,6 +773,32 @@ func (siw *ServerInterfaceWrapper) GetTranslationCatalog(c *gin.Context) {
 	}
 
 	siw.Handler.GetTranslationCatalog(c, params)
+}
+
+// GetPublicAnalyticsStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicAnalyticsStatus(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetPublicAnalyticsStatus(c)
+}
+
+// RecordPageView operation middleware
+func (siw *ServerInterfaceWrapper) RecordPageView(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RecordPageView(c)
 }
 
 // GetPublicContent operation middleware
@@ -1043,6 +1110,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/livez", wrapper.GetLiveness)
 	router.GET(options.BaseURL+"/locales", wrapper.ListLocales)
 	router.GET(options.BaseURL+"/localization/catalog", wrapper.GetTranslationCatalog)
+	router.GET(options.BaseURL+"/public/analytics", wrapper.GetPublicAnalyticsStatus)
+	router.POST(options.BaseURL+"/public/analytics/views", wrapper.RecordPageView)
 	router.GET(options.BaseURL+"/public/content/:locale/:path", wrapper.GetPublicContent)
 	router.GET(options.BaseURL+"/public/flags", wrapper.GetPublicFeatureFlags)
 	router.GET(options.BaseURL+"/public/media/:translation_id/:asset_id", wrapper.GetPublicImage)
@@ -1449,6 +1518,139 @@ func (response GetTranslationCatalog429JSONResponse) VisitGetTranslationCatalogR
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicAnalyticsStatusRequestObject struct {
+}
+
+type GetPublicAnalyticsStatusResponseObject interface {
+	VisitGetPublicAnalyticsStatusResponse(w http.ResponseWriter) error
+}
+
+type GetPublicAnalyticsStatus200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetPublicAnalyticsStatus200JSONResponse struct {
+	Body    PublicAnalyticsStatus
+	Headers GetPublicAnalyticsStatus200ResponseHeaders
+}
+
+func (response GetPublicAnalyticsStatus200JSONResponse) VisitGetPublicAnalyticsStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicAnalyticsStatus404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetPublicAnalyticsStatus404JSONResponse) VisitGetPublicAnalyticsStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicAnalyticsStatus429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response GetPublicAnalyticsStatus429JSONResponse) VisitGetPublicAnalyticsStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordPageViewRequestObject struct {
+	Body *RecordPageViewJSONRequestBody
+}
+
+type RecordPageViewResponseObject interface {
+	VisitRecordPageViewResponse(w http.ResponseWriter) error
+}
+
+type RecordPageView204Response struct {
+}
+
+func (response RecordPageView204Response) VisitRecordPageViewResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RecordPageView400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RecordPageView400JSONResponse) VisitRecordPageViewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordPageView404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RecordPageView404JSONResponse) VisitRecordPageViewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordPageView429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response RecordPageView429JSONResponse) VisitRecordPageViewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordPageView500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response RecordPageView500JSONResponse) VisitRecordPageViewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2379,6 +2581,12 @@ type StrictServerInterface interface {
 	// GetTranslationCatalog Read a versioned translation category for an enabled locale.
 	// (GET /localization/catalog)
 	GetTranslationCatalog(ctx context.Context, request GetTranslationCatalogRequestObject) (GetTranslationCatalogResponseObject, error)
+	// GetPublicAnalyticsStatus Tell whether page views are counted.
+	// (GET /public/analytics)
+	GetPublicAnalyticsStatus(ctx context.Context, request GetPublicAnalyticsStatusRequestObject) (GetPublicAnalyticsStatusResponseObject, error)
+	// RecordPageView Count one page view.
+	// (POST /public/analytics/views)
+	RecordPageView(ctx context.Context, request RecordPageViewRequestObject) (RecordPageViewResponseObject, error)
 	// GetPublicContent Resolve one published content translation for the public site.
 	// (GET /public/content/{locale}/{path})
 	GetPublicContent(ctx context.Context, request GetPublicContentRequestObject) (GetPublicContentResponseObject, error)
@@ -2628,6 +2836,61 @@ func (sh *strictHandler) GetTranslationCatalog(ctx *gin.Context, params GetTrans
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(GetTranslationCatalogResponseObject); ok {
 		if err := validResponse.VisitGetTranslationCatalogResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPublicAnalyticsStatus operation middleware
+func (sh *strictHandler) GetPublicAnalyticsStatus(ctx *gin.Context) {
+	var request GetPublicAnalyticsStatusRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPublicAnalyticsStatus(ctx, request.(GetPublicAnalyticsStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublicAnalyticsStatus")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetPublicAnalyticsStatusResponseObject); ok {
+		if err := validResponse.VisitGetPublicAnalyticsStatusResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordPageView operation middleware
+func (sh *strictHandler) RecordPageView(ctx *gin.Context) {
+	var request RecordPageViewRequestObject
+
+	var body RecordPageViewJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.RecordPageView(ctx, request.(RecordPageViewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordPageView")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(RecordPageViewResponseObject); ok {
+		if err := validResponse.VisitRecordPageViewResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

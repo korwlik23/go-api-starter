@@ -332,6 +332,7 @@ func validS3MediaConfig() MediaConfig {
 
 func validSecurityConfig() Config {
 	return Config{
+		Analytics: AnalyticsConfig{RetentionDays: 400},
 		Session: SessionConfig{
 			TokenPepper:          "session-token-pepper",
 			CSRFTokenPepper:      "csrf-token-pepper",

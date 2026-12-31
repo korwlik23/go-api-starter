@@ -20,6 +20,8 @@ const (
 	webhookTestCapacity     = 10
 	publicSearchPolicy      = "public_search"
 	publicSearchCapacity    = 60
+	pageViewPolicy          = "page_view"
+	pageViewCapacity        = 60
 )
 
 type rateLimiting struct {
@@ -41,6 +43,7 @@ func buildRateLimiting(
 		"mfa":              ratelimit.Policy(cfg.RateLimits.MFA),
 		webhookTestPolicy:  {Capacity: webhookTestCapacity, Window: time.Minute},
 		publicSearchPolicy: {Capacity: publicSearchCapacity, Window: time.Minute},
+		pageViewPolicy:     {Capacity: pageViewCapacity, Window: time.Minute},
 	}
 	local, err := ratelimit.NewLimiter(policies, ratelimit.Options{
 		Clock: time.Now, MaxEntriesPerPolicy: maximumRateLimitClients,

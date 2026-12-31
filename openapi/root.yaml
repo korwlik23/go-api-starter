@@ -124,6 +124,12 @@ paths:
     $ref: ./modules/import_export/import-export.yaml#/paths/~1import-export~1imports~1{transfer_id}
   /import-export/imports/{transfer_id}/confirm:
     $ref: ./modules/import_export/import-export.yaml#/paths/~1import-export~1imports~1{transfer_id}~1confirm
+  /public/analytics:
+    $ref: ./modules/analytics/analytics.yaml#/paths/~1public~1analytics
+  /public/analytics/views:
+    $ref: ./modules/analytics/analytics.yaml#/paths/~1public~1analytics~1views
+  /analytics/report:
+    $ref: ./modules/analytics/analytics.yaml#/paths/~1analytics~1report
   /search/content:
     $ref: ./modules/search/search.yaml#/paths/~1search~1content
   /search/index:

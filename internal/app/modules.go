@@ -5,6 +5,7 @@ import (
 
 	"github.com/korwlik23/go-api-starter/internal/modular"
 	accountsmodule "github.com/korwlik23/go-api-starter/internal/modules/accounts"
+	analyticsmodule "github.com/korwlik23/go-api-starter/internal/modules/analytics"
 	apikeysmodule "github.com/korwlik23/go-api-starter/internal/modules/api_keys"
 	auditmodule "github.com/korwlik23/go-api-starter/internal/modules/audit"
 	authorizationmodule "github.com/korwlik23/go-api-starter/internal/modules/authorization"
@@ -41,6 +42,7 @@ func Modules() (*modular.Registry, error) {
 		featureflagsmodule.Manifest(),
 		webhooksmodule.Manifest(),
 		searchmodule.Manifest(),
+		analyticsmodule.Manifest(),
 		importexportmodule.Manifest(),
 	})
 }

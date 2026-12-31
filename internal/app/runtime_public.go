@@ -205,6 +205,14 @@ func buildPublicRuntime(
 		}
 	}
 
+	var analytics analyticsRuntime
+	if enabledModules["analytics"] {
+		analytics, err = buildAnalyticsRuntime(db, cfg, authorization, limitTo(pageViewPolicy))
+		if err != nil {
+			return fail(err)
+		}
+	}
+
 	readinessProbes := []httpserver.Probe{
 		{Name: "database", Critical: true, Check: sqlDB.PingContext},
 		{Name: "module_projection", Critical: true, Check: moduleProbe},
@@ -263,6 +271,7 @@ func buildPublicRuntime(
 	RegisterWebhookRoutes(router.Group("/api/v1"), webhooks, identity)
 	RegisterSearchRoutes(router.Group("/api/v1"), search, identity)
 	RegisterImportExportRoutes(router.Group("/api/v1"), importExport, identity)
+	RegisterAnalyticsRoutes(router.Group("/api/v1"), analytics, identity)
 	protectedSystem := router.Group("/api/v1")
 	protectedSystem.Use(identity.authenticate, identity.csrf)
 	RegisterProtectedSystemRoutes(
@@ -286,7 +295,7 @@ func buildPublicRuntime(
 	}
 	// Their own loops: slow receivers or a large index must not delay scheduled
 	// publishing.
-	for _, job := range []jobs.Job{webhooks.job, search.job, importExport.job} {
+	for _, job := range []jobs.Job{webhooks.job, search.job, importExport.job, analytics.job} {
 		if job == nil {
 			continue
 		}

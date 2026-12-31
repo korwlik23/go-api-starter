@@ -30,6 +30,7 @@ type Config struct {
 	Metrics        MetricsConfig
 	Modules        ModulesConfig
 	Webhooks       WebhooksConfig
+	Analytics      AnalyticsConfig
 }
 
 // ModulesConfig lists the optional modules this deployment turns on. Core and

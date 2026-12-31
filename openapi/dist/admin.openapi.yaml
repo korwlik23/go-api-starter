@@ -120,6 +120,37 @@ paths:
       tags:
         - Accounts
       x-required-permission: accounts.memberships.manage.system
+  /analytics/report:
+    get:
+      operationId: getAnalyticsReport
+      parameters:
+        - description: How many days to report, today included.
+          in: query
+          name: days
+          schema:
+            default: 30
+            maximum: 366
+            minimum: 1
+            type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsReport'
+          description: Totals per day and the 20 pages with the most views.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - SessionCookie: []
+      summary: Read page views of the public site.
+      tags:
+        - Analytics
+      x-required-permission: analytics.reports.read.system
   /api-keys:
     get:
       description: Available only when MODULES_ENABLED includes api_keys. Secrets are never returned.
@@ -4334,6 +4365,63 @@ components:
         - display_name
         - timezone
         - preferred_locale
+      type: object
+    AnalyticsDay:
+      additionalProperties: false
+      properties:
+        date:
+          format: date
+          type: string
+        views:
+          format: int64
+          type: integer
+      required:
+        - date
+        - views
+      type: object
+    AnalyticsPage:
+      additionalProperties: false
+      properties:
+        locale:
+          type: string
+        path:
+          description: The address, or * for pages beyond the daily limit of 2,000 different ones.
+          type: string
+        views:
+          format: int64
+          type: integer
+      required:
+        - locale
+        - path
+        - views
+      type: object
+    AnalyticsReport:
+      additionalProperties: false
+      properties:
+        days:
+          description: Every day of the range, oldest first.
+          items:
+            $ref: '#/components/schemas/AnalyticsDay'
+          type: array
+        from:
+          format: date
+          type: string
+        pages:
+          items:
+            $ref: '#/components/schemas/AnalyticsPage'
+          type: array
+        to:
+          format: date
+          type: string
+        total:
+          format: int64
+          type: integer
+      required:
+        - from
+        - to
+        - total
+        - days
+        - pages
       type: object
     Asset:
       additionalProperties: false

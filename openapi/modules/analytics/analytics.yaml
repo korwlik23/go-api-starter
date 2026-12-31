@@ -1,0 +1,105 @@
+paths:
+  /public/analytics:
+    get:
+      tags: [Analytics]
+      summary: Tell whether page views are counted.
+      description: >-
+        Available only when MODULES_ENABLED includes analytics; otherwise 404. The
+        site asks visitors for consent only when this answers.
+      operationId: getPublicAnalyticsStatus
+      x-surfaces: [public, site-server]
+      security: []
+      responses:
+        '200':
+          description: Page views are counted after consent.
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/PublicAnalyticsStatus'}}}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+        '429': {$ref: ../../common/errors.yaml#/components/responses/TooManyRequests}
+  /public/analytics/views:
+    post:
+      tags: [Analytics]
+      summary: Count one page view.
+      description: >-
+        Counts only with consent. Adds one to the total of the page, language and
+        day (UTC). The query of the address, the client address and the browser
+        name are not stored. Views by crawlers are accepted and ignored.
+      operationId: recordPageView
+      x-surfaces: [public, site-server]
+      security: []
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PageViewRequest'}}}
+      responses:
+        '204': {description: Accepted.}
+        '400': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+        '429': {$ref: ../../common/errors.yaml#/components/responses/TooManyRequests}
+        '500': {$ref: ../../common/errors.yaml#/components/responses/InternalServerError}
+  /analytics/report:
+    get:
+      tags: [Analytics]
+      summary: Read page views of the public site.
+      operationId: getAnalyticsReport
+      x-surfaces: [admin]
+      x-required-permission: analytics.reports.read.system
+      security: [{SessionCookie: []}]
+      parameters:
+        - name: days
+          in: query
+          description: How many days to report, today included.
+          schema: {type: integer, minimum: 1, maximum: 366, default: 30}
+      responses:
+        '200':
+          description: Totals per day and the 20 pages with the most views.
+          content: {application/json: {schema: {$ref: '#/components/schemas/AnalyticsReport'}}}
+        '400': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+components:
+  schemas:
+    PublicAnalyticsStatus:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
+    PageViewRequest:
+      type: object
+      additionalProperties: false
+      required: [consent, locale, path]
+      properties:
+        consent: {type: string, enum: [granted]}
+        locale: {type: string, minLength: 2, maxLength: 35}
+        path: {type: string, minLength: 1, maxLength: 512, description: 'Address within the language, for example /about.'}
+    AnalyticsDay:
+      type: object
+      additionalProperties: false
+      required: [date, views]
+      properties:
+        date: {type: string, format: date}
+        views: {type: integer, format: int64}
+    AnalyticsPage:
+      type: object
+      additionalProperties: false
+      required: [locale, path, views]
+      properties:
+        locale: {type: string}
+        path: {type: string, description: 'The address, or * for pages beyond the daily limit of 2,000 different ones.'}
+        views: {type: integer, format: int64}
+    AnalyticsReport:
+      type: object
+      additionalProperties: false
+      required: [from, to, total, days, pages]
+      properties:
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        total: {type: integer, format: int64}
+        days:
+          type: array
+          description: Every day of the range, oldest first.
+          items: {$ref: '#/components/schemas/AnalyticsDay'}
+        pages:
+          type: array
+          items: {$ref: '#/components/schemas/AnalyticsPage'}

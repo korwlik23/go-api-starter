@@ -36,6 +36,21 @@ func (e LocaleDirection) Valid() bool {
 	}
 }
 
+// Defines values for PageViewRequestConsent.
+const (
+	Granted PageViewRequestConsent = "granted"
+)
+
+// Valid indicates whether the value is a known member of the PageViewRequestConsent enum.
+func (e PageViewRequestConsent) Valid() bool {
+	switch e {
+	case Granted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PublicBlockType.
 const (
 	Answer     PublicBlockType = "answer"
@@ -211,6 +226,18 @@ type LocaleListResponse struct {
 	Items []Locale `json:"items"`
 }
 
+// PageViewRequest defines model for PageViewRequest.
+type PageViewRequest struct {
+	Consent PageViewRequestConsent `json:"consent"`
+	Locale  string                 `json:"locale"`
+
+	// Path Address within the language, for example /about.
+	Path string `json:"path"`
+}
+
+// PageViewRequestConsent defines model for PageViewRequest.Consent.
+type PageViewRequestConsent string
+
 // PreviewExchangeRequest defines model for PreviewExchangeRequest.
 type PreviewExchangeRequest struct {
 	Token string `json:"token"`
@@ -252,6 +279,11 @@ type PublicAlternate struct {
 	Slug          string             `json:"slug"`
 	Title         string             `json:"title"`
 	TranslationId openapi_types.UUID `json:"translation_id"`
+}
+
+// PublicAnalyticsStatus defines model for PublicAnalyticsStatus.
+type PublicAnalyticsStatus struct {
+	Enabled bool `json:"enabled"`
 }
 
 // PublicBlock defines model for PublicBlock.
@@ -447,6 +479,9 @@ type SearchPublicContentParams struct {
 	Offset *SearchOffset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// RecordPageViewJSONRequestBody defines body for RecordPageView for application/json ContentType.
+type RecordPageViewJSONRequestBody = PageViewRequest
+
 // ExchangePublicPreviewJSONRequestBody defines body for ExchangePublicPreview for application/json ContentType.
 type ExchangePublicPreviewJSONRequestBody = PreviewExchangeRequest
 
@@ -534,6 +569,31 @@ type ClientInterface interface {
 	// Corresponds with GET /localization/catalog (the `GetTranslationCatalog` operationId).
 	GetTranslationCatalog(ctx context.Context, params *GetTranslationCatalogParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetPublicAnalyticsStatus Tell whether page views are counted.
+	//
+	// Available only when MODULES_ENABLED includes analytics; otherwise 404. The site asks visitors for consent only when this answers.
+	//
+	// Corresponds with GET /public/analytics (the `GetPublicAnalyticsStatus` operationId).
+	GetPublicAnalyticsStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RecordPageViewWithBody Count one page view.
+	//
+	// Counts only with consent. Adds one to the total of the page, language and day (UTC). The query of the address, the client address and the browser name are not stored. Views by crawlers are accepted and ignored.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /public/analytics/views (the `RecordPageView` operationId).
+	RecordPageViewWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RecordPageView Count one page view.
+	//
+	// Counts only with consent. Adds one to the total of the page, language and day (UTC). The query of the address, the client address and the browser name are not stored. Views by crawlers are accepted and ignored.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /public/analytics/views (the `RecordPageView` operationId).
+	RecordPageView(ctx context.Context, body RecordPageViewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetPublicContent Resolve one published content translation for the public site.
 	//
 	// Corresponds with GET /public/content/{locale}/{path} (the `GetPublicContent` operationId).
@@ -615,6 +675,61 @@ func (c *Client) ListLocales(ctx context.Context, reqEditors ...RequestEditorFn)
 // Corresponds with GET /localization/catalog (the `GetTranslationCatalog` operationId).
 func (c *Client) GetTranslationCatalog(ctx context.Context, params *GetTranslationCatalogParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetTranslationCatalogRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPublicAnalyticsStatus Tell whether page views are counted.
+//
+// Available only when MODULES_ENABLED includes analytics; otherwise 404. The site asks visitors for consent only when this answers.
+//
+// Corresponds with GET /public/analytics (the `GetPublicAnalyticsStatus` operationId).
+func (c *Client) GetPublicAnalyticsStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPublicAnalyticsStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RecordPageViewWithBody Count one page view.
+//
+// Counts only with consent. Adds one to the total of the page, language and day (UTC). The query of the address, the client address and the browser name are not stored. Views by crawlers are accepted and ignored.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /public/analytics/views (the `RecordPageView` operationId).
+func (c *Client) RecordPageViewWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRecordPageViewRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RecordPageView Count one page view.
+//
+// Counts only with consent. Adds one to the total of the page, language and day (UTC). The query of the address, the client address and the browser name are not stored. Views by crawlers are accepted and ignored.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /public/analytics/views (the `RecordPageView` operationId).
+func (c *Client) RecordPageView(ctx context.Context, body RecordPageViewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRecordPageViewRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -866,6 +981,73 @@ func NewGetTranslationCatalogRequest(server string, params *GetTranslationCatalo
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetPublicAnalyticsStatusRequest constructs an http.Request for the GetPublicAnalyticsStatus method
+func NewGetPublicAnalyticsStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/public/analytics")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRecordPageViewRequest calls the generic RecordPageView builder with application/json body
+func NewRecordPageViewRequest(server string, body RecordPageViewJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRecordPageViewRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRecordPageViewRequestWithBody constructs an http.Request for the RecordPageView method, with any body, and a specified content type
+func NewRecordPageViewRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/public/analytics/views")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -1328,6 +1510,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /localization/catalog (the `GetTranslationCatalog` operationId).
 	GetTranslationCatalogWithResponse(ctx context.Context, params *GetTranslationCatalogParams, reqEditors ...RequestEditorFn) (*GetTranslationCatalogResponse, error)
 
+	// GetPublicAnalyticsStatusWithResponse Tell whether page views are counted.
+	//
+	// Available only when MODULES_ENABLED includes analytics; otherwise 404. The site asks visitors for consent only when this answers.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /public/analytics (the `GetPublicAnalyticsStatus` operationId).
+	GetPublicAnalyticsStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPublicAnalyticsStatusResponse, error)
+
+	// RecordPageViewWithBodyWithResponse Count one page view.
+	//
+	// Counts only with consent. Adds one to the total of the page, language and day (UTC). The query of the address, the client address and the browser name are not stored. Views by crawlers are accepted and ignored.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /public/analytics/views (the `RecordPageView` operationId).
+	RecordPageViewWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RecordPageViewResponse, error)
+
+	// RecordPageViewWithResponse Count one page view.
+	//
+	// Counts only with consent. Adds one to the total of the page, language and day (UTC). The query of the address, the client address and the browser name are not stored. Views by crawlers are accepted and ignored.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /public/analytics/views (the `RecordPageView` operationId).
+	RecordPageViewWithResponse(ctx context.Context, body RecordPageViewJSONRequestBody, reqEditors ...RequestEditorFn) (*RecordPageViewResponse, error)
+
 	// GetPublicContentWithResponse Resolve one published content translation for the public site.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -1502,6 +1711,130 @@ func (r GetTranslationCatalogResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetTranslationCatalogResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetPublicAnalyticsStatusResponse200Headers the declared response headers of an HTTP 200 response for GetPublicAnalyticsStatus
+type GetPublicAnalyticsStatusResponse200Headers struct {
+	CacheControl *string
+}
+
+type GetPublicAnalyticsStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PublicAnalyticsStatus
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetPublicAnalyticsStatusResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPublicAnalyticsStatusResponse) GetJSON200() *PublicAnalyticsStatus {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetPublicAnalyticsStatusResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetPublicAnalyticsStatusResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPublicAnalyticsStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPublicAnalyticsStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPublicAnalyticsStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPublicAnalyticsStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RecordPageViewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RecordPageViewResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RecordPageViewResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RecordPageViewResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r RecordPageViewResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r RecordPageViewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RecordPageViewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RecordPageViewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RecordPageViewResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -2212,6 +2545,51 @@ func (c *ClientWithResponses) GetTranslationCatalogWithResponse(ctx context.Cont
 	return ParseGetTranslationCatalogResponse(rsp)
 }
 
+// GetPublicAnalyticsStatusWithResponse Tell whether page views are counted.
+//
+// Available only when MODULES_ENABLED includes analytics; otherwise 404. The site asks visitors for consent only when this answers.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /public/analytics (the `GetPublicAnalyticsStatus` operationId).
+func (c *ClientWithResponses) GetPublicAnalyticsStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPublicAnalyticsStatusResponse, error) {
+	rsp, err := c.GetPublicAnalyticsStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPublicAnalyticsStatusResponse(rsp)
+}
+
+// RecordPageViewWithBodyWithResponse Count one page view.
+//
+// Counts only with consent. Adds one to the total of the page, language and day (UTC). The query of the address, the client address and the browser name are not stored. Views by crawlers are accepted and ignored.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /public/analytics/views (the `RecordPageView` operationId).
+func (c *ClientWithResponses) RecordPageViewWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RecordPageViewResponse, error) {
+	rsp, err := c.RecordPageViewWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRecordPageViewResponse(rsp)
+}
+
+// RecordPageViewWithResponse Count one page view.
+//
+// Counts only with consent. Adds one to the total of the page, language and day (UTC). The query of the address, the client address and the browser name are not stored. Views by crawlers are accepted and ignored.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /public/analytics/views (the `RecordPageView` operationId).
+func (c *ClientWithResponses) RecordPageViewWithResponse(ctx context.Context, body RecordPageViewJSONRequestBody, reqEditors ...RequestEditorFn) (*RecordPageViewResponse, error) {
+	rsp, err := c.RecordPageView(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRecordPageViewResponse(rsp)
+}
+
 // GetPublicContentWithResponse Resolve one published content translation for the public site.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -2415,6 +2793,109 @@ func ParseGetTranslationCatalogResponse(rsp *http.Response) (*GetTranslationCata
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPublicAnalyticsStatusResponse parses an HTTP response from a GetPublicAnalyticsStatusWithResponse call
+func ParseGetPublicAnalyticsStatusResponse(rsp *http.Response) (*GetPublicAnalyticsStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPublicAnalyticsStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PublicAnalyticsStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetPublicAnalyticsStatusResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseRecordPageViewResponse parses an HTTP response from a RecordPageViewWithResponse call
+func ParseRecordPageViewResponse(rsp *http.Response) (*RecordPageViewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RecordPageViewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	}
 
