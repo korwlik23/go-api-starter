@@ -251,6 +251,11 @@ func (repository *AssetRepository) SoftDeleteAsset(ctx context.Context, command 
 	return repository.getAsset(ctx, command.AccountID, command.AssetID, true)
 }
 
+// GetAsset finds an asset that has not been deleted.
+func (repository *AssetRepository) GetAsset(ctx context.Context, accountID, assetID string) (mediadomain.Asset, error) {
+	return repository.getAsset(ctx, accountID, assetID, false)
+}
+
 func (repository *AssetRepository) getAsset(ctx context.Context, accountID, assetID string, includeDeleted bool) (mediadomain.Asset, error) {
 	db, err := repository.connection(ctx)
 	if err != nil {

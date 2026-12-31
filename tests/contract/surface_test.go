@@ -71,12 +71,12 @@ func TestOpenAPISurfaceIsolation(t *testing.T) {
 		"exportTranslationCatalog", "importTranslationCatalog",
 	}, surfaces["admin"])
 	require.ElementsMatch(t, []string{
-		"exchangePublicPreview", "getPublicContent", "getPublicMenu", "getPublicPost", "searchPublicContent", "getPublicFeatureFlags", "getPublicSiteSettings",
+		"exchangePublicPreview", "getPublicContent", "getPublicMenu", "getPublicPost", "searchPublicContent", "getPublicImage", "getPublicFeatureFlags", "getPublicSiteSettings",
 		"getTranslationCatalog", "listLocales", "listPublicPosts",
 	}, surfaces["public"])
 	require.ElementsMatch(t, []string{
 		"activateIdentityUser", "exchangePublicPreview", "getLiveness", "getPublicContent", "getPublicMenu",
-		"getPublicPost", "searchPublicContent", "getPublicFeatureFlags", "getPublicSiteSettings", "getReadiness", "getTranslationCatalog", "listLocales",
+		"getPublicPost", "searchPublicContent", "getPublicImage", "getPublicFeatureFlags", "getPublicSiteSettings", "getReadiness", "getTranslationCatalog", "listLocales",
 		"listPublicPosts", "registerIdentityUser", "resendIdentityVerification",
 	}, surfaces["site-server"])
 }
@@ -114,12 +114,12 @@ func TestGeneratedSurfaceBundlesContainOnlyTheirOperations(t *testing.T) {
 			"exportTranslationCatalog", "importTranslationCatalog",
 		},
 		"public": {
-			"exchangePublicPreview", "getPublicContent", "getPublicMenu", "getPublicPost", "searchPublicContent", "getPublicFeatureFlags", "getPublicSiteSettings",
+			"exchangePublicPreview", "getPublicContent", "getPublicMenu", "getPublicPost", "searchPublicContent", "getPublicImage", "getPublicFeatureFlags", "getPublicSiteSettings",
 			"getTranslationCatalog", "listLocales", "listPublicPosts",
 		},
 		"site-server": {
 			"activateIdentityUser", "exchangePublicPreview", "getLiveness", "getPublicContent", "getPublicMenu",
-			"getPublicPost", "searchPublicContent", "getPublicFeatureFlags", "getPublicSiteSettings", "getReadiness", "getTranslationCatalog", "listLocales",
+			"getPublicPost", "searchPublicContent", "getPublicImage", "getPublicFeatureFlags", "getPublicSiteSettings", "getReadiness", "getTranslationCatalog", "listLocales",
 			"listPublicPosts", "registerIdentityUser", "resendIdentityVerification",
 		},
 	}

@@ -178,6 +178,30 @@ func (repository *ContentRepository) FindPublic(ctx context.Context, accountID, 
 	return mapContentDetailRecord(record)
 }
 
+// FindPublishedTranslation finds one translation by its ID while it is public.
+func (repository *ContentRepository) FindPublishedTranslation(ctx context.Context, accountID, translationID string) (ports.ContentDetail, error) {
+	if repository == nil || repository.db == nil || ctx == nil {
+		return ports.ContentDetail{}, ErrInvalidContentRepository
+	}
+	account, translation, err := repository.encodeAccountLocaleIDs(accountID, translationID)
+	if err != nil {
+		return ports.ContentDetail{}, ports.ErrContentNotFound
+	}
+	db, err := repository.detailQuery(ctx)
+	if err != nil {
+		return ports.ContentDetail{}, err
+	}
+	var record contentDetailRecord
+	result := db.Where("content_items.account_id = ? AND content_translations.id = ? AND content_items.status = ? AND content_translations.status = ? AND content_items.deleted_at IS NULL AND content_translations.deleted_at IS NULL", account, translation, string(publishingdomain.StatusPublished), string(publishingdomain.StatusPublished)).Limit(1).Scan(&record)
+	if result.Error != nil {
+		return ports.ContentDetail{}, fmt.Errorf("find published translation: %w", result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return ports.ContentDetail{}, ports.ErrContentNotFound
+	}
+	return mapContentDetailRecord(record)
+}
+
 const contentListSelect = "content_items.id AS content_id, content_items.account_id, content_items.kind, content_items.content_key, content_items.status AS content_status, content_items.version AS content_version, content_translations.id AS translation_id, content_translations.locale_id, content_translations.slug, content_translations.path, content_translations.title, content_translations.status AS translation_status, content_translations.version AS translation_version, content_translations.updated_at"
 const contentJoin = "JOIN content_items ON content_items.id = content_translations.content_id AND content_items.account_id = content_translations.account_id"
 

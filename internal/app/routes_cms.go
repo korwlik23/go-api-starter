@@ -21,6 +21,7 @@ type cmsRouteRegistration struct {
 	preview        *publishinghttp.PreviewHandler
 	uploads        *mediahttp.UploadHandler
 	assets         *mediahttp.AssetHandler
+	publicImages   *mediahttp.PublicImageHandler
 	mediaReadiness func(context.Context) error
 	menus          *navigationhttp.MenuHandler
 	redirects      *discoverabilityhttp.RedirectHandler
@@ -59,6 +60,9 @@ func RegisterCMSRoutes(
 	registerDiscoverabilityRoutes(protected, registration, registration.guards)
 	if registration.public != nil {
 		publishinghttp.RegisterPublicRoutes(router, registration.public)
+	}
+	if registration.publicImages != nil {
+		router.GET("/public/media/:translation_id/:asset_id", registration.publicImages.Get)
 	}
 	if registration.preview != nil {
 		publishinghttp.RegisterPreviewExchangeRoute(router, registration.preview)

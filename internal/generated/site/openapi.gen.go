@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -598,6 +599,9 @@ type ServerInterface interface {
 	// GetPublicFeatureFlags Read the flags marked public.
 	// (GET /public/flags)
 	GetPublicFeatureFlags(c *gin.Context)
+	// GetPublicImage Read an uploaded image that published content shows.
+	// (GET /public/media/{translation_id}/{asset_id})
+	GetPublicImage(c *gin.Context, translationId openapi_types.UUID, assetId openapi_types.UUID)
 	// GetPublicMenu Resolve one enabled public navigation menu for a locale.
 	// (GET /public/menus/{locale}/{location})
 	GetPublicMenu(c *gin.Context, locale string, location string)
@@ -775,6 +779,40 @@ func (siw *ServerInterfaceWrapper) GetPublicFeatureFlags(c *gin.Context) {
 	}
 
 	siw.Handler.GetPublicFeatureFlags(c)
+}
+
+// GetPublicImage operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicImage(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "translation_id" -------------
+	var translationId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "translation_id", c.Param("translation_id"), &translationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter translation_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "asset_id" -------------
+	var assetId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "asset_id", c.Param("asset_id"), &assetId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter asset_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetPublicImage(c, translationId, assetId)
 }
 
 // GetPublicMenu operation middleware
@@ -1007,6 +1045,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/localization/catalog", wrapper.GetTranslationCatalog)
 	router.GET(options.BaseURL+"/public/content/:locale/:path", wrapper.GetPublicContent)
 	router.GET(options.BaseURL+"/public/flags", wrapper.GetPublicFeatureFlags)
+	router.GET(options.BaseURL+"/public/media/:translation_id/:asset_id", wrapper.GetPublicImage)
 	router.GET(options.BaseURL+"/public/menus/:locale/:location", wrapper.GetPublicMenu)
 	router.GET(options.BaseURL+"/public/posts/:locale", wrapper.ListPublicPosts)
 	router.GET(options.BaseURL+"/public/posts/:locale/:slug", wrapper.GetPublicPost)
@@ -1595,6 +1634,108 @@ type GetPublicFeatureFlags500JSONResponse struct {
 }
 
 func (response GetPublicFeatureFlags500JSONResponse) VisitGetPublicFeatureFlagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicImageRequestObject struct {
+	TranslationId openapi_types.UUID `json:"translation_id"`
+	AssetId       openapi_types.UUID `json:"asset_id"`
+}
+
+type GetPublicImageResponseObject interface {
+	VisitGetPublicImageResponse(w http.ResponseWriter) error
+}
+
+type GetPublicImage200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type GetPublicImage200ImageResponse struct {
+	Body          io.Reader
+	Headers       GetPublicImage200ResponseHeaders
+	ContentType   string
+	ContentLength int64
+}
+
+func (response GetPublicImage200ImageResponse) VisitGetPublicImageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", response.ContentType)
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetPublicImage304ResponseHeaders struct {
+	ETag *string
+}
+
+type GetPublicImage304Response struct {
+	Headers GetPublicImage304ResponseHeaders
+}
+
+func (response GetPublicImage304Response) VisitGetPublicImageResponse(w http.ResponseWriter) error {
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetPublicImage404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetPublicImage404JSONResponse) VisitGetPublicImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicImage429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response GetPublicImage429JSONResponse) VisitGetPublicImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicImage500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response GetPublicImage500JSONResponse) VisitGetPublicImageResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -2244,6 +2385,9 @@ type StrictServerInterface interface {
 	// GetPublicFeatureFlags Read the flags marked public.
 	// (GET /public/flags)
 	GetPublicFeatureFlags(ctx context.Context, request GetPublicFeatureFlagsRequestObject) (GetPublicFeatureFlagsResponseObject, error)
+	// GetPublicImage Read an uploaded image that published content shows.
+	// (GET /public/media/{translation_id}/{asset_id})
+	GetPublicImage(ctx context.Context, request GetPublicImageRequestObject) (GetPublicImageResponseObject, error)
 	// GetPublicMenu Resolve one enabled public navigation menu for a locale.
 	// (GET /public/menus/{locale}/{location})
 	GetPublicMenu(ctx context.Context, request GetPublicMenuRequestObject) (GetPublicMenuResponseObject, error)
@@ -2535,6 +2679,33 @@ func (sh *strictHandler) GetPublicFeatureFlags(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(GetPublicFeatureFlagsResponseObject); ok {
 		if err := validResponse.VisitGetPublicFeatureFlagsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPublicImage operation middleware
+func (sh *strictHandler) GetPublicImage(ctx *gin.Context, translationId openapi_types.UUID, assetId openapi_types.UUID) {
+	var request GetPublicImageRequestObject
+
+	request.TranslationId = translationId
+	request.AssetId = assetId
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPublicImage(ctx, request.(GetPublicImageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublicImage")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetPublicImageResponseObject); ok {
+		if err := validResponse.VisitGetPublicImageResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

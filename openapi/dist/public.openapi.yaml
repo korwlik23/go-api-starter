@@ -142,6 +142,54 @@ paths:
       summary: Read the flags marked public.
       tags:
         - Feature flags
+  /public/media/{translation_id}/{asset_id}:
+    get:
+      description: The image is found only while an image block of the published translation uses the asset.
+      operationId: getPublicImage
+      parameters:
+        - in: path
+          name: translation_id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - in: path
+          name: asset_id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        '200':
+          content:
+            image/*:
+              schema:
+                format: binary
+                type: string
+          description: The image file.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            ETag:
+              schema:
+                type: string
+        '304':
+          description: The image has not changed.
+          headers:
+            ETag:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      security: []
+      summary: Read an uploaded image that published content shows.
+      tags:
+        - Media
   /public/menus/{locale}/{location}:
     get:
       operationId: getPublicMenu

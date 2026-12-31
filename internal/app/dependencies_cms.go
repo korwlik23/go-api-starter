@@ -242,12 +242,12 @@ func buildCMSRuntime(
 		scheduleJob: schedulesapp.WorkerJob{Service: scheduleService, Limit: schedulesPerRun},
 	}
 	if mediaStorageConfigured(cfg.Media) {
-		mediaRegistration, mediaErr := buildMediaRegistration(cfg, transactions, auditor, publisher, authorization.accounts)
+		mediaRegistration, mediaErr := buildMediaRegistration(cfg, transactions, auditor, publisher, authorization.accounts, contentRepository)
 		if mediaErr != nil {
 			return cmsRouteRegistration{}, mediaErr
 		}
 		registration.uploads, registration.assets = mediaRegistration.uploads, mediaRegistration.assets
-		registration.mediaReadiness = mediaRegistration.readiness
+		registration.publicImages, registration.mediaReadiness = mediaRegistration.publicImages, mediaRegistration.readiness
 	}
 	if strings.TrimSpace(cfg.Publishing.PublicAccountID) != "" {
 		publicHandler, publicErr := buildPublicCMSHandler(db, cfg.Publishing.PublicAccountID, contentRepository, navigationRepository)
@@ -267,6 +267,8 @@ type mediaRouteRegistration struct {
 	uploads   *mediahttp.UploadHandler
 	assets    *mediahttp.AssetHandler
 	readiness func(context.Context) error
+	// publicImages is nil without a public account.
+	publicImages *mediahttp.PublicImageHandler
 }
 
 func buildMediaRegistration(
@@ -275,6 +277,7 @@ func buildMediaRegistration(
 	auditor cmsAuditAdapter,
 	publisher events.Publisher,
 	accounts *accountsapp.ResolveAccount,
+	content *publishinggorm.ContentRepository,
 ) (mediaRouteRegistration, error) {
 	repository, err := mediagorm.NewTransactionalAssetRepository(transactions, cfg.Database.Driver)
 	if err != nil {
@@ -301,7 +304,20 @@ func buildMediaRegistration(
 	if err != nil {
 		return mediaRouteRegistration{}, err
 	}
-	return mediaRouteRegistration{uploads: uploads, assets: assets, readiness: readiness}, nil
+	registration := mediaRouteRegistration{uploads: uploads, assets: assets, readiness: readiness}
+	if strings.TrimSpace(cfg.Publishing.PublicAccountID) == "" {
+		return registration, nil
+	}
+	published, err := contentapp.NewPublicImages(content)
+	if err != nil {
+		return mediaRouteRegistration{}, err
+	}
+	images, err := mediaapp.NewPublicImages(repository, storage, published, cfg.Publishing.PublicAccountID)
+	if err != nil {
+		return mediaRouteRegistration{}, err
+	}
+	registration.publicImages, err = mediahttp.NewPublicImageHandler(images)
+	return registration, err
 }
 
 func buildPreviewHandler(

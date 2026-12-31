@@ -162,6 +162,8 @@ paths:
     $ref: ./modules/discoverability/audit.yaml#/paths/~1discoverability~1audits
   /discoverability/audits/{audit_id}:
     $ref: ./modules/discoverability/audit.yaml#/paths/~1discoverability~1audits~1{audit_id}
+  /public/media/{translation_id}/{asset_id}:
+    $ref: ./modules/media/public.yaml#/paths/~1public~1media~1{translation_id}~1{asset_id}
   /public/content/{locale}/{path}:
     $ref: ./modules/publishing/public.yaml#/paths/~1public~1content~1{locale}~1{path}
   /public/posts/{locale}:

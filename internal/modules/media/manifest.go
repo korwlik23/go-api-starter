@@ -25,6 +25,7 @@ func Manifest() modular.Manifest {
 			{Method: "POST", Path: "/api/v1/media/uploads/:upload_id/finalize", Permission: PermissionUploadsWriteOwn},
 			{Method: "GET", Path: "/api/v1/media/assets", Permission: PermissionAssetsReadOwn},
 			{Method: "DELETE", Path: "/api/v1/media/assets/:asset_id", Permission: PermissionAssetsWriteOwn},
+			{Method: "GET", Path: "/api/v1/public/media/:translation_id/:asset_id"},
 		},
 		Migrations: modular.SQLMigrations(),
 		Health:     []modular.HealthContributor{{ID: "media.assets", Critical: true}},

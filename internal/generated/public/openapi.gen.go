@@ -546,6 +546,13 @@ type ClientInterface interface {
 	// Corresponds with GET /public/flags (the `GetPublicFeatureFlags` operationId).
 	GetPublicFeatureFlags(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetPublicImage Read an uploaded image that published content shows.
+	//
+	// The image is found only while an image block of the published translation uses the asset.
+	//
+	// Corresponds with GET /public/media/{translation_id}/{asset_id} (the `GetPublicImage` operationId).
+	GetPublicImage(ctx context.Context, translationId openapi_types.UUID, assetId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetPublicMenu Resolve one enabled public navigation menu for a locale.
 	//
 	// Corresponds with GET /public/menus/{locale}/{location} (the `GetPublicMenu` operationId).
@@ -640,6 +647,23 @@ func (c *Client) GetPublicContent(ctx context.Context, locale string, path strin
 // Corresponds with GET /public/flags (the `GetPublicFeatureFlags` operationId).
 func (c *Client) GetPublicFeatureFlags(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPublicFeatureFlagsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPublicImage Read an uploaded image that published content shows.
+//
+// The image is found only while an image block of the published translation uses the asset.
+//
+// Corresponds with GET /public/media/{translation_id}/{asset_id} (the `GetPublicImage` operationId).
+func (c *Client) GetPublicImage(ctx context.Context, translationId openapi_types.UUID, assetId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPublicImageRequest(c.Server, translationId, assetId)
 	if err != nil {
 		return nil, err
 	}
@@ -897,6 +921,47 @@ func NewGetPublicFeatureFlagsRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := fmt.Sprintf("/public/flags")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPublicImageRequest constructs an http.Request for the GetPublicImage method
+func NewGetPublicImageRequest(server string, translationId openapi_types.UUID, assetId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "translation_id", translationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "asset_id", assetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/public/media/%s/%s", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -1279,6 +1344,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /public/flags (the `GetPublicFeatureFlags` operationId).
 	GetPublicFeatureFlagsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPublicFeatureFlagsResponse, error)
 
+	// GetPublicImageWithResponse Read an uploaded image that published content shows.
+	//
+	// The image is found only while an image block of the published translation uses the asset.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /public/media/{translation_id}/{asset_id} (the `GetPublicImage` operationId).
+	GetPublicImageWithResponse(ctx context.Context, translationId openapi_types.UUID, assetId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetPublicImageResponse, error)
+
 	// GetPublicMenuWithResponse Resolve one enabled public navigation menu for a locale.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -1582,6 +1656,76 @@ func (r GetPublicFeatureFlagsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetPublicFeatureFlagsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetPublicImageResponse200Headers the declared response headers of an HTTP 200 response for GetPublicImage
+type GetPublicImageResponse200Headers struct {
+	CacheControl *string
+	ETag         *string
+}
+
+// GetPublicImageResponse304Headers the declared response headers of an HTTP 304 response for GetPublicImage
+type GetPublicImageResponse304Headers struct {
+	ETag *string
+}
+
+type GetPublicImageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetPublicImageResponse200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *GetPublicImageResponse304Headers
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetPublicImageResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetPublicImageResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetPublicImageResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPublicImageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPublicImageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPublicImageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPublicImageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -2096,6 +2240,21 @@ func (c *ClientWithResponses) GetPublicFeatureFlagsWithResponse(ctx context.Cont
 	return ParseGetPublicFeatureFlagsResponse(rsp)
 }
 
+// GetPublicImageWithResponse Read an uploaded image that published content shows.
+//
+// The image is found only while an image block of the published translation uses the asset.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /public/media/{translation_id}/{asset_id} (the `GetPublicImage` operationId).
+func (c *ClientWithResponses) GetPublicImageWithResponse(ctx context.Context, translationId openapi_types.UUID, assetId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetPublicImageResponse, error) {
+	rsp, err := c.GetPublicImage(ctx, translationId, assetId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPublicImageResponse(rsp)
+}
+
 // GetPublicMenuWithResponse Resolve one enabled public navigation menu for a locale.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -2409,6 +2568,79 @@ func ParseGetPublicFeatureFlagsResponse(rsp *http.Response) (*GetPublicFeatureFl
 		response.Headers200 = &headers
 	case rsp.StatusCode == 304:
 		var headers GetPublicFeatureFlagsResponse304Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers304 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetPublicImageResponse parses an HTTP response from a GetPublicImageWithResponse call
+func ParseGetPublicImageResponse(rsp *http.Response) (*GetPublicImageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPublicImageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetPublicImageResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers GetPublicImageResponse304Headers
 		if values := rsp.Header.Values("ETag"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

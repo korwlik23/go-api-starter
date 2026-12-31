@@ -96,6 +96,13 @@ func (client *cmsClient) do(t *testing.T, method, path string, body any, want in
 	request, err := http.NewRequestWithContext(t.Context(), method, "http://"+client.address+"/api/v1"+path, bytes.NewReader(payload))
 	require.NoError(t, err)
 	request.Header.Set("Content-Type", "application/json")
+	client.send(t, request, want, result)
+}
+
+// send adds the session of the client to a request and checks the answer.
+func (client *cmsClient) send(t *testing.T, request *http.Request, want int, result any) {
+	t.Helper()
+
 	request.Header.Set("Origin", "http://127.0.0.1:5173")
 	request.Header.Set("X-CSRF-Token", client.csrf)
 	for name, value := range client.cookies {
@@ -107,7 +114,7 @@ func (client *cmsClient) do(t *testing.T, method, path string, body any, want in
 	var content bytes.Buffer
 	_, err = content.ReadFrom(response.Body)
 	require.NoError(t, err)
-	require.Equal(t, want, response.StatusCode, "%s %s: %s", method, path, content.String())
+	require.Equal(t, want, response.StatusCode, "%s %s: %s", request.Method, request.URL.Path, content.String())
 	for _, cookie := range response.Cookies() {
 		client.cookies[cookie.Name] = cookie.Value
 	}
