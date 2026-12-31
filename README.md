@@ -303,6 +303,17 @@ installations as one JSON file.
 | `MEDIA_S3_SECRET_KEY` | — | Required secret from environment |
 | `MEDIA_S3_PATH_STYLE` | `true` | Enables bucket-in-path addressing for MinIO |
 
+### Testing against a real S3 server
+
+`S3_TEST_ENDPOINT`, `S3_TEST_ACCESS_KEY` and `S3_TEST_SECRET_KEY` point one test at a real server with a bucket named
+`starter-test`; without them it is skipped. CI starts `rclone serve s3` for it, and the same command works locally:
+
+```bash
+mkdir -p tmp/s3/starter-test
+RCLONE_AUTH_KEY='"key,secret"' rclone serve s3 --addr 127.0.0.1:39000 tmp/s3
+go test ./internal/platform/storage -run RealServer -v
+```
+
 ## Redis (optional)
 
 Off by default; the API needs no Redis. `REDIS_ENABLED=true` opens one shared connection pool, and
@@ -354,6 +365,8 @@ private network. It must use a different port from `HTTP_ADDRESS`; a port alread
 | `cache_events_total` | `event` | Public content cache; no hits until an endpoint reads the cache |
 | `go_sql_*` | `db_name` | Database connection pool |
 | `go_*`, `process_*` | | Runtime |
+
+`deploy/infra-stack/alerts.yml` holds ready-made alert rules on these metrics.
 
 `route` is the template, such as `/api/v1/users/:user_id`; anything else is `unmatched`. Labels never hold
 ids, paths, emails or addresses. `/livez` and `/readyz` are not counted.

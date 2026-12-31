@@ -1,0 +1,57 @@
+name: API storage
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-storage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  s3:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Set up Go
+        uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+          check-latest: false
+
+      - name: Start an S3 server with throwaway keys
+        shell: bash
+        run: |
+          set -euo pipefail
+          access="$(openssl rand -hex 8)"
+          secret="$(openssl rand -hex 24)"
+          echo "::add-mask::$secret"
+          {
+            echo "S3_TEST_ENDPOINT=http://127.0.0.1:39000"
+            echo "S3_TEST_ACCESS_KEY=$access"
+            echo "S3_TEST_SECRET_KEY=$secret"
+          } >> "$GITHUB_ENV"
+          # rclone 1.74.4
+          docker run --detach --name s3 --publish 127.0.0.1:39000:39000 \
+            --env "RCLONE_AUTH_KEY=\"$access,$secret\"" --tmpfs /data:mode=1777 --entrypoint sh \
+            rclone/rclone@sha256:c61954aaa32328a5486715dd063a81c7879f5195ad3505cd362deddd509dc4a1 \
+            -c 'mkdir -p /data/starter-test && exec rclone serve s3 --addr :39000 /data'
+          for _ in $(seq 30); do
+            if curl --silent --output /dev/null http://127.0.0.1:39000/; then exit 0; fi
+            sleep 1
+          done
+          docker logs s3
+          exit 1
+
+      - name: Test the S3 storage against it
+        run: go test ./internal/platform/storage -run RealServer -count=1 -v
+        env:
+          CGO_ENABLED: "0"

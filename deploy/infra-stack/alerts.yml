@@ -1,0 +1,62 @@
+# Prometheus alert rules for this API. How to connect them, and what to do when
+# one fires: docs/operations/alerts.md in the suite repository.
+#
+# The rules expect a scrape job named "cms-api" on METRICS_LISTEN.
+groups:
+  - name: cms-api
+    rules:
+      - alert: ApiDown
+        expr: up{job="cms-api"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: The API does not answer the metrics scrape.
+
+      - alert: ApiErrorRateHigh
+        # At least 0.1 requests a second, so one failed request at night stays quiet.
+        expr: |
+          sum(rate(http_requests_total{job="cms-api",status=~"5.."}[5m]))
+            / sum(rate(http_requests_total{job="cms-api"}[5m])) > 0.05
+          and sum(rate(http_requests_total{job="cms-api"}[5m])) > 0.1
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: More than 5% of requests fail.
+
+      - alert: ApiSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="cms-api"}[5m]))) > 1
+          and sum(rate(http_requests_total{job="cms-api"}[5m])) > 0.1
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: One request in twenty takes longer than a second.
+
+      - alert: ApiDatabasePoolFull
+        expr: |
+          max(go_sql_in_use_connections{job="cms-api"} / go_sql_max_open_connections{job="cms-api"}) > 0.9
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Almost every database connection is in use.
+
+      - alert: ApiJobsNotRunning
+        # Every instance counts the same table, so max, not sum.
+        expr: max(jobs{job="cms-api",state="queued"}) > 100
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: Background jobs pile up.
+
+      - alert: ApiJobFailed
+        expr: max(jobs{job="cms-api",state="failed"}) > max(jobs{job="cms-api",state="failed"} offset 1h)
+        labels: {severity: warning}
+        annotations:
+          summary: A background job gave up in the last hour.
+
+      - alert: ApiLoginFailuresHigh
+        expr: sum(rate(auth_failures_total{job="cms-api"}[5m])) * 60 > 30
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: More than 30 failed sign-ins a minute; someone may be guessing passwords.
