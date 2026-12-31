@@ -33,6 +33,29 @@ func TestModuleProjectionProbeFailsClosed(t *testing.T) {
 	require.NotErrorIs(t, probe(context.Background()), privateFailure)
 }
 
+func TestModuleProjectionProbeAcceptsOnlyNewerRevisionsOnceVerified(t *testing.T) {
+	t.Parallel()
+
+	reader := &projectionReaderFake{snapshot: ports.ReconcileSnapshot{Revision: 5, CatalogEpoch: 1}}
+	matches := true
+	probe := projectionProbe{reader: reader, verify: func(ports.ReconcileSnapshot) error {
+		if matches {
+			return nil
+		}
+		return errors.New("drift")
+	}}
+	matches = false
+	require.Error(t, probe.check(t.Context()), "never verified")
+	matches = true
+	require.NoError(t, probe.check(t.Context()))
+	matches = false
+	require.Error(t, probe.check(t.Context()), "same revision, other content")
+	reader.snapshot.Revision = 4
+	require.Error(t, probe.check(t.Context()), "restored from an older backup")
+	reader.snapshot.Revision = 6
+	require.NoError(t, probe.check(t.Context()), "a newer release migrated")
+}
+
 type projectionReaderFake struct {
 	snapshot ports.ReconcileSnapshot
 	err      error
