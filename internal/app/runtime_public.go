@@ -6,12 +6,14 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/gin-gonic/gin"
 	operationsgorm "github.com/korwlik23/go-api-starter/internal/modules/operations/adapters/gorm"
 	"github.com/korwlik23/go-api-starter/internal/platform/apidocs"
 	"github.com/korwlik23/go-api-starter/internal/platform/config"
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
 	"github.com/korwlik23/go-api-starter/internal/platform/events"
 	"github.com/korwlik23/go-api-starter/internal/platform/httpserver"
+	"github.com/korwlik23/go-api-starter/internal/platform/jobs"
 	platformmiddleware "github.com/korwlik23/go-api-starter/internal/platform/middleware"
 	"github.com/korwlik23/go-api-starter/internal/platform/telemetry"
 )
@@ -171,18 +173,28 @@ func buildPublicRuntime(
 			return fail(err)
 		}
 	}
+	limitTo := func(policy string) gin.HandlerFunc {
+		return platformmiddleware.RateLimit(platformmiddleware.RateLimitOptions{
+			Policy: policy, Limiter: metrics.RateLimits(rateLimits.limiter),
+			TrustedProxies: trustedProxies, ClientKey: rateLimits.clientKey, Logger: logger,
+		})
+	}
 	var webhooks webhooksRuntime
 	var subscribers []events.Subscriber
 	if enabledModules["webhooks"] {
-		testLimit := platformmiddleware.RateLimit(platformmiddleware.RateLimitOptions{
-			Policy: webhookTestPolicy, Limiter: metrics.RateLimits(rateLimits.limiter),
-			TrustedProxies: trustedProxies, ClientKey: rateLimits.clientKey, Logger: logger,
-		})
-		webhooks, err = buildWebhooksRuntime(cfg, authorization, testLimit)
+		webhooks, err = buildWebhooksRuntime(cfg, authorization, limitTo(webhookTestPolicy))
 		if err != nil {
 			return fail(err)
 		}
 		subscribers = append(subscribers, webhooks.subscriber)
+	}
+	var search searchRuntime
+	if enabledModules["search"] {
+		search, err = buildSearchRuntime(db, cfg, authorization, cms.guards.pagesRead, limitTo(publicSearchPolicy))
+		if err != nil {
+			return fail(err)
+		}
+		subscribers = append(subscribers, search.subscriber)
 	}
 
 	readinessProbes := []httpserver.Probe{
@@ -241,6 +253,7 @@ func buildPublicRuntime(
 	RegisterAPIKeyRoutes(router.Group("/api/v1"), apiKeys, identity)
 	RegisterFeatureFlagRoutes(router.Group("/api/v1"), featureFlags, identity)
 	RegisterWebhookRoutes(router.Group("/api/v1"), webhooks, identity)
+	RegisterSearchRoutes(router.Group("/api/v1"), search, identity)
 	protectedSystem := router.Group("/api/v1")
 	protectedSystem.Use(identity.authenticate, identity.csrf)
 	RegisterProtectedSystemRoutes(
@@ -262,9 +275,13 @@ func buildPublicRuntime(
 	if err != nil {
 		return fail(err)
 	}
-	if webhooks.job != nil {
-		// Its own loop: slow receivers must not delay scheduled publishing.
-		server, err = withBackgroundJobs(server, logger, webhooks.job)
+	// Their own loops: slow receivers or a large index must not delay scheduled
+	// publishing.
+	for _, job := range []jobs.Job{webhooks.job, search.job} {
+		if job == nil {
+			continue
+		}
+		server, err = withBackgroundJobs(server, logger, job)
 		if err != nil {
 			return fail(err)
 		}

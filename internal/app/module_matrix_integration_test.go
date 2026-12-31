@@ -64,7 +64,9 @@ func TestModuleMatrixRunsTheRealAPI(t *testing.T) {
 						require.Contains(t, []int{http.StatusUnauthorized, http.StatusForbidden}, status,
 							"%s %s needs a signed-in user", route.Method, route.Path)
 					default:
-						require.Equal(t, http.StatusOK, status, "%s %s is public", route.Method, route.Path)
+						// A search needs a real language and something to look for.
+						path := strings.Replace(route.Path, "/public/search/:locale", "/public/search/th?q=home", 1)
+						require.Equal(t, http.StatusOK, matrixStatus(t, address, route.Method, path), "%s %s is public", route.Method, route.Path)
 					}
 				}
 			}
@@ -83,6 +85,7 @@ func matrixLookup(t *testing.T, base config.LookupFunc, modules []string) config
 		"MODULES_ENABLED":    strings.Join(modules, ","),
 		"MEDIA_STORAGE_ROOT": t.TempDir(),
 		"MAIL_LOCAL_ROOT":    t.TempDir(),
+		"PUBLIC_ACCOUNT_ID":  "018f1f64-7b2a-7c10-8bf2-3c40d5f67585",
 	}
 	return func(key string) (string, bool) {
 		if value, exists := overrides[key]; exists {

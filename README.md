@@ -166,6 +166,32 @@ Off by default. Set `MODULES_ENABLED=webhooks` and `WEBHOOK_ENCRYPTION_KEYS_B64`
 - At most 20 webhooks. Test sends are limited to 10 per minute per client.
 - The same existing-install limit as API keys applies: bootstrap grants the permissions only to new installs.
 
+## Search (optional module)
+
+Off by default. Set `MODULES_ENABLED=search`, then run migrations. No key or extra service is needed: the index lives in
+the application database. Existing content is indexed in the background after the first start.
+
+| Route | Permission |
+|---|---|
+| `GET /api/v1/public/search/{locale}?q=` | public, published content of `PUBLIC_ACCOUNT_ID` only |
+| `GET /api/v1/search/content?locale=&q=` | `publishing.pages.read.own`, any status, own account only |
+| `GET /api/v1/search/index` | `search.index.read.system` |
+| `POST /api/v1/search/index/rebuild` | `search.index.manage.system` |
+
+- Content matches when it contains every term, anywhere inside a word. Thai needs no spaces between words, and all
+  databases give the same results. The price is that short terms also match inside longer words.
+- Matches in the title come first, then the newest. `limit` is at most 50, `offset` at most 500.
+- A search needs one term of two characters or more, at most 100 characters and 8 terms.
+- Indexed text: title, excerpt, the question and answer fields, and the text of blocks, up to 20,000 characters per
+  translation. URLs, asset ids and unknown block fields are not searchable.
+- Published status is read from the content at every search, so content that is taken down disappears at once even when
+  the index is behind. Responses may be cached for 60 seconds.
+- New text becomes searchable within seconds of publishing, and within about 20 seconds for drafts.
+- Public searches are limited to 60 per minute per client and 3 seconds each. Behind the Site or a proxy, set
+  `TRUSTED_PROXY_CIDRS`, or all visitors share one limit.
+- Another engine can replace the index by implementing `ports.SearchIndex`.
+- The same existing-install limit as API keys applies to the two `search.index` permissions.
+
 ## Private media storage
 
 `MEDIA_STORAGE_DRIVER=local` ใช้ `MEDIA_STORAGE_ROOT` ตามค่าเริ่มต้น หากตั้งเป็น `s3`

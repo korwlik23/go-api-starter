@@ -111,3 +111,26 @@ func validManifestFixture() Manifest {
 		Health:     []HealthContributor{{ID: "localization.catalog", Critical: true}},
 	}
 }
+
+func TestRoutesMayUseThePermissionsOfADependency(t *testing.T) {
+	t.Parallel()
+
+	owner := Manifest{
+		ID: "content", Tier: TierDefault,
+		Permissions: []Permission{{Key: "content.pages.read.own", Scope: ScopeOwn, Tier: TierDefault}},
+	}
+	reader := Manifest{
+		ID: "finder", Tier: TierOptional, Disableable: true, Dependencies: []string{"content"},
+		Routes: []Route{{Method: "GET", Path: "/api/v1/find", Permission: "content.pages.read.own"}},
+	}
+	_, err := NewRegistry([]Manifest{owner, reader})
+	require.NoError(t, err)
+
+	unknown := cloneManifest(reader)
+	unknown.Routes[0].Permission = "content.pages.write.own"
+	_, err = NewRegistry([]Manifest{owner, unknown})
+	require.ErrorIs(t, err, ErrInvalidRegistry)
+
+	reader.Dependencies = nil
+	require.ErrorIs(t, ValidateManifest(reader), ErrInvalidManifest)
+}

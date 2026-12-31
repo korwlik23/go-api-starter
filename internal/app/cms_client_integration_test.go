@@ -10,6 +10,7 @@ import (
 
 	"github.com/korwlik23/go-api-starter/internal/platform/config"
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
+	"github.com/korwlik23/go-api-starter/internal/platform/databaseid"
 	"github.com/korwlik23/go-api-starter/tests/testsupport"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -61,6 +62,11 @@ func startCMS(t *testing.T, modules ...string) (*cmsClient, *gorm.DB) {
 	require.NoError(t, err)
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
+	var account struct {
+		ID databaseid.ID `gorm:"column:id"`
+	}
+	require.NoError(t, db.Table("accounts").Select("id").Where("slug = ?", overrides["BOOTSTRAP_ACCOUNT_SLUG"]).Take(&account).Error)
+	overrides["PUBLIC_ACCOUNT_ID"] = account.ID.String()
 	clean := func() {
 		for _, table := range []string{
 			"publication_schedules", "workflow_events", "content_translations", "content_items", "outbox_events",

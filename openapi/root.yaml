@@ -114,6 +114,14 @@ paths:
     $ref: ./modules/webhooks/webhooks.yaml#/paths/~1webhooks~1{webhook_id}~1test
   /webhooks/{webhook_id}/deliveries:
     $ref: ./modules/webhooks/webhooks.yaml#/paths/~1webhooks~1{webhook_id}~1deliveries
+  /search/content:
+    $ref: ./modules/search/search.yaml#/paths/~1search~1content
+  /search/index:
+    $ref: ./modules/search/search.yaml#/paths/~1search~1index
+  /search/index/rebuild:
+    $ref: ./modules/search/search.yaml#/paths/~1search~1index~1rebuild
+  /public/search/{locale}:
+    $ref: ./modules/search/search.yaml#/paths/~1public~1search~1{locale}
   /feature-flags:
     $ref: ./modules/feature_flags/feature-flags.yaml#/paths/~1feature-flags
   /feature-flags/{flag_key}:

@@ -14,6 +14,7 @@ import (
 	notificationsmodule "github.com/korwlik23/go-api-starter/internal/modules/notifications"
 	operationsmodule "github.com/korwlik23/go-api-starter/internal/modules/operations"
 	publishingmodule "github.com/korwlik23/go-api-starter/internal/modules/publishing"
+	searchmodule "github.com/korwlik23/go-api-starter/internal/modules/search"
 	settingsmodule "github.com/korwlik23/go-api-starter/internal/modules/settings"
 	webhooksmodule "github.com/korwlik23/go-api-starter/internal/modules/webhooks"
 	"github.com/korwlik23/go-api-starter/internal/platform/database"
@@ -36,5 +37,6 @@ func MigrationModules() []database.MigrationModule {
 		apikeysmodule.MigrationModule(),
 		featureflagsmodule.MigrationModule(),
 		webhooksmodule.MigrationModule(),
+		searchmodule.MigrationModule(),
 	}
 }

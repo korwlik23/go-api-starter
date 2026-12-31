@@ -17,6 +17,7 @@ import (
 	notificationsmodule "github.com/korwlik23/go-api-starter/internal/modules/notifications"
 	operationsmodule "github.com/korwlik23/go-api-starter/internal/modules/operations"
 	publishingmodule "github.com/korwlik23/go-api-starter/internal/modules/publishing"
+	searchmodule "github.com/korwlik23/go-api-starter/internal/modules/search"
 	settingsmodule "github.com/korwlik23/go-api-starter/internal/modules/settings"
 	webhooksmodule "github.com/korwlik23/go-api-starter/internal/modules/webhooks"
 )
@@ -38,6 +39,7 @@ func Modules() (*modular.Registry, error) {
 		apikeysmodule.Manifest(),
 		featureflagsmodule.Manifest(),
 		webhooksmodule.Manifest(),
+		searchmodule.Manifest(),
 	})
 }
 

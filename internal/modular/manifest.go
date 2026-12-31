@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -102,7 +103,7 @@ func ValidateManifest(manifest Manifest) error {
 	if err != nil {
 		return err
 	}
-	if err := validateRoutes(manifest.Routes, permissionKeys); err != nil {
+	if err := validateRoutes(manifest, permissionKeys); err != nil {
 		return err
 	}
 	if err := validateNamedSet("job", jobIDs(manifest.Jobs)); err != nil {
@@ -156,16 +157,19 @@ func validatePermissions(manifest Manifest) (map[string]struct{}, error) {
 	return seen, nil
 }
 
-func validateRoutes(routes []Route, permissionKeys map[string]struct{}) error {
-	seen := make(map[string]struct{}, len(routes))
-	for _, route := range routes {
+// validateRoutes lets a route use a permission of its own module or of a module
+// it depends on. The registry checks that the latter exists.
+func validateRoutes(manifest Manifest, permissionKeys map[string]struct{}) error {
+	seen := make(map[string]struct{}, len(manifest.Routes))
+	for _, route := range manifest.Routes {
 		if !methodPattern.MatchString(route.Method) ||
 			!strings.HasPrefix(route.Path, "/") ||
 			strings.ContainsAny(route.Path, " \t\r\n") {
 			return invalidManifest("route is invalid")
 		}
 		if route.Permission != "" {
-			if _, declared := permissionKeys[route.Permission]; !declared {
+			owner, _, _ := strings.Cut(route.Permission, ".")
+			if _, declared := permissionKeys[route.Permission]; !declared && !slices.Contains(manifest.Dependencies, owner) {
 				return invalidManifest("route permission is not declared by its module")
 			}
 		}

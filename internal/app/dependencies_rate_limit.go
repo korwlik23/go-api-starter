@@ -18,6 +18,8 @@ const (
 	rateLimitRetryInterval  = 5 * time.Second
 	webhookTestPolicy       = "webhook_test"
 	webhookTestCapacity     = 10
+	publicSearchPolicy      = "public_search"
+	publicSearchCapacity    = 60
 )
 
 type rateLimiting struct {
@@ -33,11 +35,12 @@ func buildRateLimiting(
 	logger *slog.Logger,
 ) (rateLimiting, error) {
 	policies := map[string]ratelimit.Policy{
-		"baseline":        ratelimit.Policy(cfg.RateLimits.Baseline),
-		"login":           ratelimit.Policy(cfg.RateLimits.Login),
-		"recovery":        ratelimit.Policy(cfg.RateLimits.Recovery),
-		"mfa":             ratelimit.Policy(cfg.RateLimits.MFA),
-		webhookTestPolicy: {Capacity: webhookTestCapacity, Window: time.Minute},
+		"baseline":         ratelimit.Policy(cfg.RateLimits.Baseline),
+		"login":            ratelimit.Policy(cfg.RateLimits.Login),
+		"recovery":         ratelimit.Policy(cfg.RateLimits.Recovery),
+		"mfa":              ratelimit.Policy(cfg.RateLimits.MFA),
+		webhookTestPolicy:  {Capacity: webhookTestCapacity, Window: time.Minute},
+		publicSearchPolicy: {Capacity: publicSearchCapacity, Window: time.Minute},
 	}
 	local, err := ratelimit.NewLimiter(policies, ratelimit.Options{
 		Clock: time.Now, MaxEntriesPerPolicy: maximumRateLimitClients,

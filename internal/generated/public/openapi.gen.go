@@ -83,16 +83,16 @@ func (e PublicContentContentStatus) Valid() bool {
 
 // Defines values for PublicContentKind.
 const (
-	Page PublicContentKind = "page"
-	Post PublicContentKind = "post"
+	PublicContentKindPage PublicContentKind = "page"
+	PublicContentKindPost PublicContentKind = "post"
 )
 
 // Valid indicates whether the value is a known member of the PublicContentKind enum.
 func (e PublicContentKind) Valid() bool {
 	switch e {
-	case Page:
+	case PublicContentKindPage:
 		return true
-	case Post:
+	case PublicContentKindPost:
 		return true
 	default:
 		return false
@@ -129,6 +129,24 @@ func (e PublicMenuItemTargetKind) Valid() bool {
 	case ExternalUrl:
 		return true
 	case InternalPath:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PublicSearchHitKind.
+const (
+	PublicSearchHitKindPage PublicSearchHitKind = "page"
+	PublicSearchHitKindPost PublicSearchHitKind = "post"
+)
+
+// Valid indicates whether the value is a known member of the PublicSearchHitKind enum.
+func (e PublicSearchHitKind) Valid() bool {
+	switch e {
+	case PublicSearchHitKindPage:
+		return true
+	case PublicSearchHitKindPost:
 		return true
 	default:
 		return false
@@ -352,6 +370,28 @@ type PublicSEO struct {
 	Title          string                  `json:"title"`
 }
 
+// PublicSearchHit defines model for PublicSearchHit.
+type PublicSearchHit struct {
+	ContentId string              `json:"content_id"`
+	Kind      PublicSearchHitKind `json:"kind"`
+	Path      string              `json:"path"`
+	Slug      string              `json:"slug"`
+
+	// Summary The excerpt or the start of the text. Plain text.
+	Summary   string    `json:"summary"`
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// PublicSearchHitKind defines model for PublicSearchHit.Kind.
+type PublicSearchHitKind string
+
+// PublicSearchResponse defines model for PublicSearchResponse.
+type PublicSearchResponse struct {
+	HasMore bool              `json:"has_more"`
+	Items   []PublicSearchHit `json:"items"`
+}
+
 // PublicSiteSettings defines model for PublicSiteSettings.
 type PublicSiteSettings struct {
 	Theme PublicSiteSettingsTheme `json:"theme"`
@@ -367,6 +407,15 @@ type TranslationCatalogResponse struct {
 	Locale   string            `json:"locale"`
 	Version  int               `json:"version"`
 }
+
+// SearchLimit defines model for SearchLimit.
+type SearchLimit = int
+
+// SearchOffset defines model for SearchOffset.
+type SearchOffset = int
+
+// SearchText defines model for SearchText.
+type SearchText = string
 
 // BadRequest defines model for BadRequest.
 type BadRequest = ErrorEnvelope
@@ -389,6 +438,13 @@ type GetTranslationCatalogParams struct {
 // ListPublicPostsParams defines parameters for ListPublicPosts.
 type ListPublicPostsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// SearchPublicContentParams defines parameters for SearchPublicContent.
+type SearchPublicContentParams struct {
+	Q      SearchText    `form:"q" json:"q"`
+	Limit  *SearchLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *SearchOffset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
 // ExchangePublicPreviewJSONRequestBody defines body for ExchangePublicPreview for application/json ContentType.
@@ -518,6 +574,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /public/previews/exchange (the `ExchangePublicPreview` operationId).
 	ExchangePublicPreview(ctx context.Context, body ExchangePublicPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SearchPublicContent Find published content by its text.
+	//
+	// Available only when MODULES_ENABLED includes search. Content matches when it contains every term, in any position, so Thai needs no spaces between words. At least one term needs two characters.
+	//
+	// Corresponds with GET /public/search/{locale} (the `SearchPublicContent` operationId).
+	SearchPublicContent(ctx context.Context, locale string, params *SearchPublicContentParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPublicSiteSettings Read allow-listed public site configuration.
 	//
@@ -656,6 +719,23 @@ func (c *Client) ExchangePublicPreviewWithBody(ctx context.Context, contentType 
 // Corresponds with POST /public/previews/exchange (the `ExchangePublicPreview` operationId).
 func (c *Client) ExchangePublicPreview(ctx context.Context, body ExchangePublicPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewExchangePublicPreviewRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SearchPublicContent Find published content by its text.
+//
+// Available only when MODULES_ENABLED includes search. Content matches when it contains every term, in any position, so Thai needs no spaces between words. At least one term needs two characters.
+//
+// Corresponds with GET /public/search/{locale} (the `SearchPublicContent` operationId).
+func (c *Client) SearchPublicContent(ctx context.Context, locale string, params *SearchPublicContentParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchPublicContentRequest(c.Server, locale, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1017,6 +1097,87 @@ func NewExchangePublicPreviewRequestWithBody(server string, contentType string, 
 	return req, nil
 }
 
+// NewSearchPublicContentRequest constructs an http.Request for the SearchPublicContent method
+func NewSearchPublicContentRequest(server string, locale string, params *SearchPublicContentParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "locale", locale, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/public/search/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetPublicSiteSettingsRequest constructs an http.Request for the GetPublicSiteSettings method
 func NewGetPublicSiteSettingsRequest(server string) (*http.Request, error) {
 	var err error
@@ -1152,6 +1313,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /public/previews/exchange (the `ExchangePublicPreview` operationId).
 	ExchangePublicPreviewWithResponse(ctx context.Context, body ExchangePublicPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*ExchangePublicPreviewResponse, error)
+
+	// SearchPublicContentWithResponse Find published content by its text.
+	//
+	// Available only when MODULES_ENABLED includes search. Content matches when it contains every term, in any position, so Thai needs no spaces between words. At least one term needs two characters.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /public/search/{locale} (the `SearchPublicContent` operationId).
+	SearchPublicContentWithResponse(ctx context.Context, locale string, params *SearchPublicContentParams, reqEditors ...RequestEditorFn) (*SearchPublicContentResponse, error)
 
 	// GetPublicSiteSettingsWithResponse Read allow-listed public site configuration.
 	//
@@ -1726,6 +1896,82 @@ func (r ExchangePublicPreviewResponse) ContentType() string {
 	return ""
 }
 
+// SearchPublicContentResponse200Headers the declared response headers of an HTTP 200 response for SearchPublicContent
+type SearchPublicContentResponse200Headers struct {
+	CacheControl *string
+}
+
+type SearchPublicContentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PublicSearchResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *SearchPublicContentResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SearchPublicContentResponse) GetJSON200() *PublicSearchResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SearchPublicContentResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SearchPublicContentResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r SearchPublicContentResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r SearchPublicContentResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r SearchPublicContentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchPublicContentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchPublicContentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchPublicContentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetPublicSiteSettingsResponse200Headers the declared response headers of an HTTP 200 response for GetPublicSiteSettings
 type GetPublicSiteSettingsResponse200Headers struct {
 	CacheControl *string
@@ -1913,6 +2159,21 @@ func (c *ClientWithResponses) ExchangePublicPreviewWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseExchangePublicPreviewResponse(rsp)
+}
+
+// SearchPublicContentWithResponse Find published content by its text.
+//
+// Available only when MODULES_ENABLED includes search. Content matches when it contains every term, in any position, so Thai needs no spaces between words. At least one term needs two characters.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /public/search/{locale} (the `SearchPublicContent` operationId).
+func (c *ClientWithResponses) SearchPublicContentWithResponse(ctx context.Context, locale string, params *SearchPublicContentParams, reqEditors ...RequestEditorFn) (*SearchPublicContentResponse, error) {
+	rsp, err := c.SearchPublicContent(ctx, locale, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchPublicContentResponse(rsp)
 }
 
 // GetPublicSiteSettingsWithResponse Read allow-listed public site configuration.
@@ -2468,6 +2729,73 @@ func ParseExchangePublicPreviewResponse(rsp *http.Response) (*ExchangePublicPrev
 				return nil, err
 			}
 			headers.XRobotsTag = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseSearchPublicContentResponse parses an HTTP response from a SearchPublicContentWithResponse call
+func ParseSearchPublicContentResponse(rsp *http.Response) (*SearchPublicContentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchPublicContentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PublicSearchResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers SearchPublicContentResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
 		}
 		response.Headers200 = &headers
 	}

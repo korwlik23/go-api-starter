@@ -15,8 +15,8 @@ func TestIdentityProfileRoutesIncludePasswordChangeWhenConfigured(t *testing.T) 
 	noOp := func(ctx *gin.Context) { ctx.Next() }
 
 	RegisterIdentityProfileRoutes(router.Group("/api/v1"), identityRuntime{
-		profile:  &identityhttp.ProfileHandler{},
-		password: &identityhttp.PasswordHandler{},
+		profile:      &identityhttp.ProfileHandler{},
+		password:     &identityhttp.PasswordHandler{},
 		authenticate: noOp,
 		csrf:         noOp,
 	}, authorizationRuntime{

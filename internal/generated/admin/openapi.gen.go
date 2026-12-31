@@ -415,6 +415,51 @@ func (e ContentResponseTranslationStatus) Valid() bool {
 	}
 }
 
+// Defines values for ContentSearchHitKind.
+const (
+	ContentSearchHitKindPage ContentSearchHitKind = "page"
+	ContentSearchHitKindPost ContentSearchHitKind = "post"
+)
+
+// Valid indicates whether the value is a known member of the ContentSearchHitKind enum.
+func (e ContentSearchHitKind) Valid() bool {
+	switch e {
+	case ContentSearchHitKindPage:
+		return true
+	case ContentSearchHitKindPost:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContentSearchHitStatus.
+const (
+	ContentSearchHitStatusArchived  ContentSearchHitStatus = "archived"
+	ContentSearchHitStatusDraft     ContentSearchHitStatus = "draft"
+	ContentSearchHitStatusPublished ContentSearchHitStatus = "published"
+	ContentSearchHitStatusReview    ContentSearchHitStatus = "review"
+	ContentSearchHitStatusScheduled ContentSearchHitStatus = "scheduled"
+)
+
+// Valid indicates whether the value is a known member of the ContentSearchHitStatus enum.
+func (e ContentSearchHitStatus) Valid() bool {
+	switch e {
+	case ContentSearchHitStatusArchived:
+		return true
+	case ContentSearchHitStatusDraft:
+		return true
+	case ContentSearchHitStatusPublished:
+		return true
+	case ContentSearchHitStatusReview:
+		return true
+	case ContentSearchHitStatusScheduled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ContentUpdateRequestKind.
 const (
 	ContentUpdateRequestKindPage ContentUpdateRequestKind = "page"
@@ -1736,6 +1781,30 @@ type ContentResponseKind string
 // ContentResponseTranslationStatus defines model for ContentResponse.TranslationStatus.
 type ContentResponseTranslationStatus string
 
+// ContentSearchHit defines model for ContentSearchHit.
+type ContentSearchHit struct {
+	ContentId     string                 `json:"content_id"`
+	Kind          ContentSearchHitKind   `json:"kind"`
+	Path          string                 `json:"path"`
+	Status        ContentSearchHitStatus `json:"status"`
+	Summary       string                 `json:"summary"`
+	Title         string                 `json:"title"`
+	TranslationId string                 `json:"translation_id"`
+	UpdatedAt     time.Time              `json:"updated_at"`
+}
+
+// ContentSearchHitKind defines model for ContentSearchHit.Kind.
+type ContentSearchHitKind string
+
+// ContentSearchHitStatus defines model for ContentSearchHit.Status.
+type ContentSearchHitStatus string
+
+// ContentSearchResponse defines model for ContentSearchResponse.
+type ContentSearchResponse struct {
+	HasMore bool               `json:"has_more"`
+	Items   []ContentSearchHit `json:"items"`
+}
+
 // ContentUpdateRequest defines model for ContentUpdateRequest.
 type ContentUpdateRequest struct {
 	Aeo             AEOFields                 `json:"aeo"`
@@ -2567,6 +2636,16 @@ type ScheduleRequest struct {
 	UnpublishAt     *time.Time         `json:"unpublish_at,omitempty"`
 }
 
+// SearchIndexStatus defines model for SearchIndexStatus.
+type SearchIndexStatus struct {
+	// Indexed Translations whose current version is indexed.
+	Indexed       int64      `json:"indexed"`
+	LastIndexedAt *time.Time `json:"last_indexed_at,omitempty"`
+
+	// Translations Content translations that exist.
+	Translations int64 `json:"translations"`
+}
+
 // SessionInvalidationOutcome defines model for SessionInvalidationOutcome.
 type SessionInvalidationOutcome struct {
 	CurrentPrincipal SessionInvalidationOutcomeCurrentPrincipal `json:"current_principal"`
@@ -2826,6 +2905,15 @@ type Page = int
 // PerPage defines model for PerPage.
 type PerPage = int
 
+// SearchLimit defines model for SearchLimit.
+type SearchLimit = int
+
+// SearchOffset defines model for SearchOffset.
+type SearchOffset = int
+
+// SearchText defines model for SearchText.
+type SearchText = string
+
 // WebhookID defines model for WebhookID.
 type WebhookID = openapi_types.UUID
 
@@ -3046,6 +3134,14 @@ type GetPublishingPostParams struct {
 // ListPublishingSchedulesParams defines parameters for ListPublishingSchedules.
 type ListPublishingSchedulesParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// SearchContentParams defines parameters for SearchContent.
+type SearchContentParams struct {
+	Locale string        `form:"locale" json:"locale"`
+	Q      SearchText    `form:"q" json:"q"`
+	Limit  *SearchLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *SearchOffset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
 // ListAdminUsersParams defines parameters for ListAdminUsers.
@@ -4322,6 +4418,25 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /publishing/schedules/{schedule_id} (the `CancelPublishingSchedule` operationId).
 	CancelPublishingSchedule(ctx context.Context, scheduleId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SearchContent Find content of the current account in any status.
+	//
+	// Available only when MODULES_ENABLED includes search. Shows what the content lists show.
+	//
+	// Corresponds with GET /search/content (the `SearchContent` operationId).
+	SearchContent(ctx context.Context, params *SearchContentParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSearchIndex Read how complete the search index is.
+	//
+	// Corresponds with GET /search/index (the `GetSearchIndex` operationId).
+	GetSearchIndex(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RebuildSearchIndex Index all content again.
+	//
+	// The work runs in the background. Searches keep working meanwhile.
+	//
+	// Corresponds with POST /search/index/rebuild (the `RebuildSearchIndex` operationId).
+	RebuildSearchIndex(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListGlobalSettings List non-secret global settings.
 	//
@@ -6801,6 +6916,55 @@ func (c *Client) CreatePublishingSchedule(ctx context.Context, body CreatePublis
 // Corresponds with DELETE /publishing/schedules/{schedule_id} (the `CancelPublishingSchedule` operationId).
 func (c *Client) CancelPublishingSchedule(ctx context.Context, scheduleId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCancelPublishingScheduleRequest(c.Server, scheduleId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SearchContent Find content of the current account in any status.
+//
+// Available only when MODULES_ENABLED includes search. Shows what the content lists show.
+//
+// Corresponds with GET /search/content (the `SearchContent` operationId).
+func (c *Client) SearchContent(ctx context.Context, params *SearchContentParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchContentRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSearchIndex Read how complete the search index is.
+//
+// Corresponds with GET /search/index (the `GetSearchIndex` operationId).
+func (c *Client) GetSearchIndex(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSearchIndexRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RebuildSearchIndex Index all content again.
+//
+// The work runs in the background. Searches keep working meanwhile.
+//
+// Corresponds with POST /search/index/rebuild (the `RebuildSearchIndex` operationId).
+func (c *Client) RebuildSearchIndex(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRebuildSearchIndexRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -11503,6 +11667,142 @@ func NewCancelPublishingScheduleRequest(server string, scheduleId openapi_types.
 	return req, nil
 }
 
+// NewSearchContentRequest constructs an http.Request for the SearchContent method
+func NewSearchContentRequest(server string, params *SearchContentParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/search/content")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "locale", params.Locale, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetSearchIndexRequest constructs an http.Request for the GetSearchIndex method
+func NewGetSearchIndexRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/search/index")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRebuildSearchIndexRequest constructs an http.Request for the RebuildSearchIndex method
+func NewRebuildSearchIndexRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/search/index/rebuild")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListGlobalSettingsRequest constructs an http.Request for the ListGlobalSettings method
 func NewListGlobalSettingsRequest(server string) (*http.Request, error) {
 	var err error
@@ -13197,6 +13497,31 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /publishing/schedules/{schedule_id} (the `CancelPublishingSchedule` operationId).
 	CancelPublishingScheduleWithResponse(ctx context.Context, scheduleId openapi_types.UUID, reqEditors ...RequestEditorFn) (*CancelPublishingScheduleResponse, error)
+
+	// SearchContentWithResponse Find content of the current account in any status.
+	//
+	// Available only when MODULES_ENABLED includes search. Shows what the content lists show.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /search/content (the `SearchContent` operationId).
+	SearchContentWithResponse(ctx context.Context, params *SearchContentParams, reqEditors ...RequestEditorFn) (*SearchContentResponse, error)
+
+	// GetSearchIndexWithResponse Read how complete the search index is.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /search/index (the `GetSearchIndex` operationId).
+	GetSearchIndexWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSearchIndexResponse, error)
+
+	// RebuildSearchIndexWithResponse Index all content again.
+	//
+	// The work runs in the background. Searches keep working meanwhile.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /search/index/rebuild (the `RebuildSearchIndex` operationId).
+	RebuildSearchIndexWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RebuildSearchIndexResponse, error)
 
 	// ListGlobalSettingsWithResponse List non-secret global settings.
 	//
@@ -19601,6 +19926,185 @@ func (r CancelPublishingScheduleResponse) ContentType() string {
 	return ""
 }
 
+type SearchContentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ContentSearchResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SearchContentResponse) GetJSON200() *ContentSearchResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SearchContentResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SearchContentResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SearchContentResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SearchContentResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r SearchContentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchContentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchContentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchContentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetSearchIndexResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SearchIndexStatus
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSearchIndexResponse) GetJSON200() *SearchIndexStatus {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetSearchIndexResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetSearchIndexResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSearchIndexResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSearchIndexResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSearchIndexResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSearchIndexResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RebuildSearchIndexResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *SearchIndexStatus
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r RebuildSearchIndexResponse) GetJSON202() *SearchIndexStatus {
+	return r.JSON202
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RebuildSearchIndexResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RebuildSearchIndexResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r RebuildSearchIndexResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RebuildSearchIndexResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RebuildSearchIndexResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RebuildSearchIndexResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListGlobalSettingsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -22480,6 +22984,49 @@ func (c *ClientWithResponses) CancelPublishingScheduleWithResponse(ctx context.C
 		return nil, err
 	}
 	return ParseCancelPublishingScheduleResponse(rsp)
+}
+
+// SearchContentWithResponse Find content of the current account in any status.
+//
+// Available only when MODULES_ENABLED includes search. Shows what the content lists show.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /search/content (the `SearchContent` operationId).
+func (c *ClientWithResponses) SearchContentWithResponse(ctx context.Context, params *SearchContentParams, reqEditors ...RequestEditorFn) (*SearchContentResponse, error) {
+	rsp, err := c.SearchContent(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchContentResponse(rsp)
+}
+
+// GetSearchIndexWithResponse Read how complete the search index is.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /search/index (the `GetSearchIndex` operationId).
+func (c *ClientWithResponses) GetSearchIndexWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSearchIndexResponse, error) {
+	rsp, err := c.GetSearchIndex(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSearchIndexResponse(rsp)
+}
+
+// RebuildSearchIndexWithResponse Index all content again.
+//
+// The work runs in the background. Searches keep working meanwhile.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /search/index/rebuild (the `RebuildSearchIndex` operationId).
+func (c *ClientWithResponses) RebuildSearchIndexWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RebuildSearchIndexResponse, error) {
+	rsp, err := c.RebuildSearchIndex(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRebuildSearchIndexResponse(rsp)
 }
 
 // ListGlobalSettingsWithResponse List non-secret global settings.
@@ -27810,6 +28357,140 @@ func ParseCancelPublishingScheduleResponse(rsp *http.Response) (*CancelPublishin
 			return nil, err
 		}
 		response.JSON415 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSearchContentResponse parses an HTTP response from a SearchContentWithResponse call
+func ParseSearchContentResponse(rsp *http.Response) (*SearchContentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchContentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ContentSearchResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetSearchIndexResponse parses an HTTP response from a GetSearchIndexWithResponse call
+func ParseGetSearchIndexResponse(rsp *http.Response) (*GetSearchIndexResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSearchIndexResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SearchIndexStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRebuildSearchIndexResponse parses an HTTP response from a RebuildSearchIndexWithResponse call
+func ParseRebuildSearchIndexResponse(rsp *http.Response) (*RebuildSearchIndexResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RebuildSearchIndexResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest SearchIndexStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	}
 

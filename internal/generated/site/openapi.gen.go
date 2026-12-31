@@ -96,16 +96,16 @@ func (e PublicContentContentStatus) Valid() bool {
 
 // Defines values for PublicContentKind.
 const (
-	Page PublicContentKind = "page"
-	Post PublicContentKind = "post"
+	PublicContentKindPage PublicContentKind = "page"
+	PublicContentKindPost PublicContentKind = "post"
 )
 
 // Valid indicates whether the value is a known member of the PublicContentKind enum.
 func (e PublicContentKind) Valid() bool {
 	switch e {
-	case Page:
+	case PublicContentKindPage:
 		return true
-	case Post:
+	case PublicContentKindPost:
 		return true
 	default:
 		return false
@@ -142,6 +142,24 @@ func (e PublicMenuItemTargetKind) Valid() bool {
 	case ExternalUrl:
 		return true
 	case InternalPath:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PublicSearchHitKind.
+const (
+	PublicSearchHitKindPage PublicSearchHitKind = "page"
+	PublicSearchHitKindPost PublicSearchHitKind = "post"
+)
+
+// Valid indicates whether the value is a known member of the PublicSearchHitKind enum.
+func (e PublicSearchHitKind) Valid() bool {
+	switch e {
+	case PublicSearchHitKindPage:
+		return true
+	case PublicSearchHitKindPost:
 		return true
 	default:
 		return false
@@ -424,6 +442,28 @@ type PublicSEO struct {
 	Title          string                  `json:"title"`
 }
 
+// PublicSearchHit defines model for PublicSearchHit.
+type PublicSearchHit struct {
+	ContentId string              `json:"content_id"`
+	Kind      PublicSearchHitKind `json:"kind"`
+	Path      string              `json:"path"`
+	Slug      string              `json:"slug"`
+
+	// Summary The excerpt or the start of the text. Plain text.
+	Summary   string    `json:"summary"`
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// PublicSearchHitKind defines model for PublicSearchHit.Kind.
+type PublicSearchHitKind string
+
+// PublicSearchResponse defines model for PublicSearchResponse.
+type PublicSearchResponse struct {
+	HasMore bool              `json:"has_more"`
+	Items   []PublicSearchHit `json:"items"`
+}
+
 // PublicSiteSettings defines model for PublicSiteSettings.
 type PublicSiteSettings struct {
 	Theme PublicSiteSettingsTheme `json:"theme"`
@@ -475,6 +515,15 @@ type VerificationResendRequest struct {
 	Email openapi_types.Email `json:"email"`
 }
 
+// SearchLimit defines model for SearchLimit.
+type SearchLimit = int
+
+// SearchOffset defines model for SearchOffset.
+type SearchOffset = int
+
+// SearchText defines model for SearchText.
+type SearchText = string
+
 // BadRequest defines model for BadRequest.
 type BadRequest = ErrorEnvelope
 
@@ -502,6 +551,13 @@ type GetTranslationCatalogParams struct {
 // ListPublicPostsParams defines parameters for ListPublicPosts.
 type ListPublicPostsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// SearchPublicContentParams defines parameters for SearchPublicContent.
+type SearchPublicContentParams struct {
+	Q      SearchText    `form:"q" json:"q"`
+	Limit  *SearchLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *SearchOffset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
 // ActivateIdentityUserJSONRequestBody defines body for ActivateIdentityUser for application/json ContentType.
@@ -554,6 +610,9 @@ type ServerInterface interface {
 	// ExchangePublicPreview Consume one preview token and return its immutable snapshot.
 	// (POST /public/previews/exchange)
 	ExchangePublicPreview(c *gin.Context)
+	// SearchPublicContent Find published content by its text.
+	// (GET /public/search/{locale})
+	SearchPublicContent(c *gin.Context, locale string, params SearchPublicContentParams)
 	// GetPublicSiteSettings Read allow-listed public site configuration.
 	// (GET /public/site-settings)
 	GetPublicSiteSettings(c *gin.Context)
@@ -835,6 +894,58 @@ func (siw *ServerInterfaceWrapper) ExchangePublicPreview(c *gin.Context) {
 	siw.Handler.ExchangePublicPreview(c)
 }
 
+// SearchPublicContent operation middleware
+func (siw *ServerInterfaceWrapper) SearchPublicContent(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "locale" -------------
+	var locale string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "locale", c.Param("locale"), &locale, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter locale: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchPublicContentParams
+
+	// ------------- Required query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", c.Request.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter q: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", c.Request.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter offset: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SearchPublicContent(c, locale, params)
+}
+
 // GetPublicSiteSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetPublicSiteSettings(c *gin.Context) {
 
@@ -900,6 +1011,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/public/posts/:locale", wrapper.ListPublicPosts)
 	router.GET(options.BaseURL+"/public/posts/:locale/:slug", wrapper.GetPublicPost)
 	router.POST(options.BaseURL+"/public/previews/exchange", wrapper.ExchangePublicPreview)
+	router.GET(options.BaseURL+"/public/search/:locale", wrapper.SearchPublicContent)
 	router.GET(options.BaseURL+"/public/site-settings", wrapper.GetPublicSiteSettings)
 	router.GET(options.BaseURL+"/readyz", wrapper.GetReadiness)
 }
@@ -1879,6 +1991,97 @@ func (response ExchangePublicPreview500JSONResponse) VisitExchangePublicPreviewR
 	return err
 }
 
+type SearchPublicContentRequestObject struct {
+	Locale string `json:"locale"`
+	Params SearchPublicContentParams
+}
+
+type SearchPublicContentResponseObject interface {
+	VisitSearchPublicContentResponse(w http.ResponseWriter) error
+}
+
+type SearchPublicContent200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type SearchPublicContent200JSONResponse struct {
+	Body    PublicSearchResponse
+	Headers SearchPublicContent200ResponseHeaders
+}
+
+func (response SearchPublicContent200JSONResponse) VisitSearchPublicContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchPublicContent400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SearchPublicContent400JSONResponse) VisitSearchPublicContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchPublicContent404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SearchPublicContent404JSONResponse) VisitSearchPublicContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchPublicContent429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response SearchPublicContent429JSONResponse) VisitSearchPublicContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchPublicContent500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response SearchPublicContent500JSONResponse) VisitSearchPublicContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPublicSiteSettingsRequestObject struct {
 }
 
@@ -2053,6 +2256,9 @@ type StrictServerInterface interface {
 	// ExchangePublicPreview Consume one preview token and return its immutable snapshot.
 	// (POST /public/previews/exchange)
 	ExchangePublicPreview(ctx context.Context, request ExchangePublicPreviewRequestObject) (ExchangePublicPreviewResponseObject, error)
+	// SearchPublicContent Find published content by its text.
+	// (GET /public/search/{locale})
+	SearchPublicContent(ctx context.Context, request SearchPublicContentRequestObject) (SearchPublicContentResponseObject, error)
 	// GetPublicSiteSettings Read allow-listed public site configuration.
 	// (GET /public/site-settings)
 	GetPublicSiteSettings(ctx context.Context, request GetPublicSiteSettingsRequestObject) (GetPublicSiteSettingsResponseObject, error)
@@ -2441,6 +2647,33 @@ func (sh *strictHandler) ExchangePublicPreview(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ExchangePublicPreviewResponseObject); ok {
 		if err := validResponse.VisitExchangePublicPreviewResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchPublicContent operation middleware
+func (sh *strictHandler) SearchPublicContent(ctx *gin.Context, locale string, params SearchPublicContentParams) {
+	var request SearchPublicContentRequestObject
+
+	request.Locale = locale
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.SearchPublicContent(ctx, request.(SearchPublicContentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchPublicContent")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(SearchPublicContentResponseObject); ok {
+		if err := validResponse.VisitSearchPublicContentResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

@@ -41,6 +41,13 @@ func NewRegistry(input []Manifest) (*Registry, error) {
 		manifests[manifest.ID] = manifest
 	}
 
+	for _, manifest := range manifests {
+		for _, route := range manifest.Routes {
+			if _, exists := permissions[route.Permission]; route.Permission != "" && !exists {
+				return nil, fmt.Errorf("%w: %s uses unknown permission %s", ErrInvalidRegistry, manifest.ID, route.Permission)
+			}
+		}
+	}
 	order, err := dependencyOrder(manifests)
 	if err != nil {
 		return nil, err

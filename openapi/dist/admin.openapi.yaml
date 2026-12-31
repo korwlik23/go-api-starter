@@ -3159,6 +3159,83 @@ paths:
       tags:
         - Publishing
       x-required-permission: publishing.pages.publish.any
+  /search/content:
+    get:
+      description: Available only when MODULES_ENABLED includes search. Shows what the content lists show.
+      operationId: searchContent
+      parameters:
+        - in: query
+          name: locale
+          required: true
+          schema:
+            minLength: 2
+            type: string
+        - $ref: '#/components/parameters/SearchText'
+        - $ref: '#/components/parameters/SearchLimit'
+        - $ref: '#/components/parameters/SearchOffset'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentSearchResponse'
+          description: Content, best match first.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security:
+        - SessionCookie: []
+      summary: Find content of the current account in any status.
+      tags:
+        - Search
+      x-required-permission: publishing.pages.read.own
+  /search/index:
+    get:
+      operationId: getSearchIndex
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchIndexStatus'
+          description: Counts over all accounts and languages.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - SessionCookie: []
+      summary: Read how complete the search index is.
+      tags:
+        - Search
+      x-required-permission: search.index.read.system
+  /search/index/rebuild:
+    post:
+      description: The work runs in the background. Searches keep working meanwhile.
+      operationId: rebuildSearchIndex
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchIndexStatus'
+          description: The index as it is right after the request.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Index all content again.
+      tags:
+        - Search
+      x-required-permission: search.index.manage.system
   /settings:
     get:
       operationId: listGlobalSettings
@@ -3681,6 +3758,30 @@ components:
         maximum: 100
         minimum: 1
         type: integer
+    SearchLimit:
+      in: query
+      name: limit
+      schema:
+        default: 10
+        maximum: 50
+        minimum: 1
+        type: integer
+    SearchOffset:
+      in: query
+      name: offset
+      schema:
+        default: 0
+        maximum: 500
+        minimum: 0
+        type: integer
+    SearchText:
+      in: query
+      name: q
+      required: true
+      schema:
+        maxLength: 100
+        minLength: 2
+        type: string
     WebhookID:
       in: path
       name: webhook_id
@@ -4621,6 +4722,57 @@ components:
         - seo
         - geo
         - aeo
+      type: object
+    ContentSearchHit:
+      properties:
+        content_id:
+          type: string
+        kind:
+          enum:
+            - page
+            - post
+          type: string
+        path:
+          type: string
+        status:
+          enum:
+            - draft
+            - review
+            - published
+            - scheduled
+            - archived
+          type: string
+        summary:
+          maxLength: 200
+          type: string
+        title:
+          type: string
+        translation_id:
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - content_id
+        - translation_id
+        - kind
+        - status
+        - path
+        - title
+        - summary
+        - updated_at
+      type: object
+    ContentSearchResponse:
+      properties:
+        has_more:
+          type: boolean
+        items:
+          items:
+            $ref: '#/components/schemas/ContentSearchHit'
+          type: array
+      required:
+        - items
+        - has_more
       type: object
     ContentUpdateRequest:
       additionalProperties: false
@@ -6535,6 +6687,25 @@ components:
         - publish_at
         - expected_version
         - idempotency_key
+      type: object
+    SearchIndexStatus:
+      properties:
+        indexed:
+          description: Translations whose current version is indexed.
+          format: int64
+          minimum: 0
+          type: integer
+        last_indexed_at:
+          format: date-time
+          type: string
+        translations:
+          description: Content translations that exist.
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+        - translations
+        - indexed
       type: object
     SessionInvalidationOutcome:
       additionalProperties: false

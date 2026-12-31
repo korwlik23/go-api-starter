@@ -32,7 +32,7 @@ func TestBootstrapCreatesDynamicPermissionDrivenFoundationOnce(t *testing.T) {
 	require.True(t, result.Created)
 	require.True(t, store.created)
 	// Optional module permissions are granted too; they take effect only once the module is enabled.
-	require.Len(t, store.record.Permissions, 54)
+	require.Len(t, store.record.Permissions, 56)
 	require.NotEmpty(t, store.record.AccountRoleID)
 	require.NotEmpty(t, store.record.SystemRoleID)
 	require.NotEmpty(t, store.record.MembershipRoleAssignmentID)

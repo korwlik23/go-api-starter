@@ -1,0 +1,142 @@
+paths:
+  /public/search/{locale}:
+    get:
+      tags: [Search]
+      summary: Find published content by its text.
+      description: >-
+        Available only when MODULES_ENABLED includes search. Content matches when
+        it contains every term, in any position, so Thai needs no spaces between
+        words. At least one term needs two characters.
+      operationId: searchPublicContent
+      x-surfaces: [public, site-server]
+      security: []
+      parameters:
+        - name: locale
+          in: path
+          required: true
+          schema: {type: string, minLength: 2}
+        - $ref: '#/components/parameters/SearchText'
+        - $ref: '#/components/parameters/SearchLimit'
+        - $ref: '#/components/parameters/SearchOffset'
+      responses:
+        '200':
+          description: Published content, best match first.
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/PublicSearchResponse'}}}
+        '400': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+        '429': {$ref: ../../common/errors.yaml#/components/responses/TooManyRequests}
+        '500': {$ref: ../../common/errors.yaml#/components/responses/InternalServerError}
+  /search/content:
+    get:
+      tags: [Search]
+      summary: Find content of the current account in any status.
+      description: Available only when MODULES_ENABLED includes search. Shows what the content lists show.
+      operationId: searchContent
+      x-surfaces: [admin]
+      x-required-permission: publishing.pages.read.own
+      security: [{SessionCookie: []}]
+      parameters:
+        - name: locale
+          in: query
+          required: true
+          schema: {type: string, minLength: 2}
+        - $ref: '#/components/parameters/SearchText'
+        - $ref: '#/components/parameters/SearchLimit'
+        - $ref: '#/components/parameters/SearchOffset'
+      responses:
+        '200':
+          description: Content, best match first.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ContentSearchResponse'}}}
+        '400': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+  /search/index:
+    get:
+      tags: [Search]
+      summary: Read how complete the search index is.
+      operationId: getSearchIndex
+      x-surfaces: [admin]
+      x-required-permission: search.index.read.system
+      security: [{SessionCookie: []}]
+      responses:
+        '200':
+          description: Counts over all accounts and languages.
+          content: {application/json: {schema: {$ref: '#/components/schemas/SearchIndexStatus'}}}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+  /search/index/rebuild:
+    post:
+      tags: [Search]
+      summary: Index all content again.
+      description: The work runs in the background. Searches keep working meanwhile.
+      operationId: rebuildSearchIndex
+      x-surfaces: [admin]
+      x-required-permission: search.index.manage.system
+      security: [{SessionCookie: [], CSRFToken: []}]
+      responses:
+        '202':
+          description: The index as it is right after the request.
+          content: {application/json: {schema: {$ref: '#/components/schemas/SearchIndexStatus'}}}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+components:
+  parameters:
+    SearchText:
+      name: q
+      in: query
+      required: true
+      schema: {type: string, minLength: 2, maxLength: 100}
+    SearchLimit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 50, default: 10}
+    SearchOffset:
+      name: offset
+      in: query
+      schema: {type: integer, minimum: 0, maximum: 500, default: 0}
+  schemas:
+    PublicSearchResponse:
+      type: object
+      required: [items, has_more]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PublicSearchHit'}}
+        has_more: {type: boolean}
+    PublicSearchHit:
+      type: object
+      required: [content_id, kind, slug, path, title, summary, updated_at]
+      properties:
+        content_id: {type: string}
+        kind: {type: string, enum: [page, post]}
+        slug: {type: string}
+        path: {type: string}
+        title: {type: string}
+        summary: {type: string, maxLength: 200, description: The excerpt or the start of the text. Plain text.}
+        updated_at: {type: string, format: date-time}
+    ContentSearchResponse:
+      type: object
+      required: [items, has_more]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ContentSearchHit'}}
+        has_more: {type: boolean}
+    ContentSearchHit:
+      type: object
+      required: [content_id, translation_id, kind, status, path, title, summary, updated_at]
+      properties:
+        content_id: {type: string}
+        translation_id: {type: string}
+        kind: {type: string, enum: [page, post]}
+        status: {type: string, enum: [draft, review, published, scheduled, archived]}
+        path: {type: string}
+        title: {type: string}
+        summary: {type: string, maxLength: 200}
+        updated_at: {type: string, format: date-time}
+    SearchIndexStatus:
+      type: object
+      required: [translations, indexed]
+      properties:
+        translations: {type: integer, format: int64, minimum: 0, description: Content translations that exist.}
+        indexed: {type: integer, format: int64, minimum: 0, description: Translations whose current version is indexed.}
+        last_indexed_at: {type: string, format: date-time}
