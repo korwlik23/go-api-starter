@@ -1732,9 +1732,12 @@ type ContentListResponse struct {
 
 // ContentMutationRequest defines model for ContentMutationRequest.
 type ContentMutationRequest struct {
-	Aeo             AEOFields                   `json:"aeo"`
-	Blocks          []Block                     `json:"blocks"`
-	ChangeSummary   *string                     `json:"change_summary,omitempty"`
+	Aeo           AEOFields `json:"aeo"`
+	Blocks        []Block   `json:"blocks"`
+	ChangeSummary *string   `json:"change_summary,omitempty"`
+
+	// ContentId Adds another language to this content. The kind and the content key must match it.
+	ContentId       *openapi_types.UUID         `json:"content_id,omitempty"`
 	ContentKey      *string                     `json:"content_key,omitempty"`
 	Excerpt         string                      `json:"excerpt"`
 	ExpectedVersion *int                        `json:"expected_version,omitempty"`
@@ -3077,9 +3080,12 @@ type ListPublishingPagesParams struct {
 
 // CreatePublishingPageJSONBody defines parameters for CreatePublishingPage.
 type CreatePublishingPageJSONBody struct {
-	Aeo             AEOFields                        `json:"aeo"`
-	Blocks          []Block                          `json:"blocks"`
-	ChangeSummary   *string                          `json:"change_summary,omitempty"`
+	Aeo           AEOFields `json:"aeo"`
+	Blocks        []Block   `json:"blocks"`
+	ChangeSummary *string   `json:"change_summary,omitempty"`
+
+	// ContentId Adds another language to this content. The kind and the content key must match it.
+	ContentId       *openapi_types.UUID              `json:"content_id,omitempty"`
 	ContentKey      string                           `json:"content_key"`
 	Excerpt         string                           `json:"excerpt"`
 	ExpectedVersion *int                             `json:"expected_version,omitempty"`
@@ -3111,9 +3117,12 @@ type ListPublishingPostsParams struct {
 
 // CreatePublishingPostJSONBody defines parameters for CreatePublishingPost.
 type CreatePublishingPostJSONBody struct {
-	Aeo             AEOFields                        `json:"aeo"`
-	Blocks          []Block                          `json:"blocks"`
-	ChangeSummary   *string                          `json:"change_summary,omitempty"`
+	Aeo           AEOFields `json:"aeo"`
+	Blocks        []Block   `json:"blocks"`
+	ChangeSummary *string   `json:"change_summary,omitempty"`
+
+	// ContentId Adds another language to this content. The kind and the content key must match it.
+	ContentId       *openapi_types.UUID              `json:"content_id,omitempty"`
 	ContentKey      string                           `json:"content_key"`
 	Excerpt         string                           `json:"excerpt"`
 	ExpectedVersion *int                             `json:"expected_version,omitempty"`

@@ -28,6 +28,10 @@ func (service *ContentMutations) Create(
 	if err != nil {
 		return ports.ContentDetail{}, err
 	}
+	existing := strings.TrimSpace(input.ContentID)
+	if existing != "" {
+		itemID = existing
+	}
 	translationID, err := service.dependencies.NewID()
 	if err != nil {
 		return ports.ContentDetail{}, err
@@ -61,7 +65,7 @@ func (service *ContentMutations) Create(
 	operation := func(operationContext context.Context) error {
 		result, err = service.dependencies.Repository.Create(
 			operationContext,
-			ports.CreateContentCommand{Item: item, Translation: translation},
+			ports.CreateContentCommand{ExistingItem: existing != "", Item: item, Translation: translation},
 		)
 		if err != nil {
 			return err
@@ -74,7 +78,7 @@ func (service *ContentMutations) Create(
 			ContentAuditEvent{
 				ActorUserID: input.ActorUserID, AccountID: input.AccountID,
 				RequestID: input.RequestID, Action: "publishing.content.created",
-				ContentID: item.ID, TranslationID: translation.ID, Version: 1,
+				ContentID: item.ID, TranslationID: result.TranslationID, Version: result.TranslationVersion,
 				Data: map[string]any{"kind": string(item.Kind), "status": string(item.Status)},
 			},
 		)

@@ -87,8 +87,10 @@ type ContentRepository interface {
 }
 
 type CreateContentCommand struct {
-	Item        publishingdomain.ContentItem
-	Translation publishingdomain.ContentTranslation
+	// ExistingItem adds a language to the item instead of creating it.
+	ExistingItem bool
+	Item         publishingdomain.ContentItem
+	Translation  publishingdomain.ContentTranslation
 }
 
 type UpdateContentCommand struct {

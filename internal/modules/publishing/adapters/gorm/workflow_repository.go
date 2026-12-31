@@ -100,6 +100,11 @@ func (repository *WorkflowRepository) Transition(
 	if command.ToStatus == publishingdomain.StatusPublished {
 		publishedAt = updatedAt
 	}
+	if exists, err := touchItem(db, accountID, contentID, updatedAt); err != nil {
+		return ports.ContentDetail{}, err
+	} else if !exists {
+		return ports.ContentDetail{}, ports.ErrWorkflowNotFound
+	}
 	translationResult := db.Table("content_translations").Where(
 		"account_id = ? AND content_id = ? AND id = ? AND status = ? AND version = ? AND deleted_at IS NULL",
 		accountID, contentID, translationID, command.FromStatus, command.ExpectedVersion,
@@ -113,18 +118,8 @@ func (repository *WorkflowRepository) Transition(
 	if translationResult.RowsAffected != 1 {
 		return ports.ContentDetail{}, ports.ErrWorkflowConflict
 	}
-	itemResult := db.Table("content_items").Where(
-		"account_id = ? AND id = ? AND status = ? AND deleted_at IS NULL",
-		accountID, contentID, command.FromStatus,
-	).Updates(map[string]any{
-		"status": command.ToStatus, "version": gormdb.Expr("version + ?", 1),
-		"updated_at": updatedAt,
-	})
-	if itemResult.Error != nil {
-		return ports.ContentDetail{}, fmt.Errorf("transition content item: %w", itemResult.Error)
-	}
-	if itemResult.RowsAffected != 1 {
-		return ports.ContentDetail{}, ports.ErrWorkflowConflict
+	if _, err := sumUpItem(db, accountID, contentID, updatedAt); err != nil {
+		return ports.ContentDetail{}, err
 	}
 	return repository.content.Get(ctx, command.AccountID, command.ContentID, command.LocaleID)
 }

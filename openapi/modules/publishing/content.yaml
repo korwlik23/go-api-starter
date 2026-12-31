@@ -320,6 +320,10 @@ components:
       additionalProperties: false
       required: [locale, slug, path, title, excerpt, blocks, seo, geo, aeo]
       properties:
+        content_id:
+          type: string
+          format: uuid
+          description: Adds another language to this content. The kind and the content key must match it.
         kind: {type: string, enum: [page, post]}
         content_key: {type: string, minLength: 1, maxLength: 128}
         translation_id: {type: string, format: uuid}

@@ -2,6 +2,7 @@ package gorm
 
 import (
 	"context"
+	"database/sql/driver"
 	"regexp"
 	"testing"
 	"time"
@@ -36,6 +37,9 @@ func TestM3A5SoftDeleteMapsStaleTranslationVersionToConflict(t *testing.T) {
 	repository, err := NewContentRepository(db)
 	require.NoError(t, err)
 	mock.ExpectBegin()
+	mock.ExpectExec(`UPDATE "content_items" SET`).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+	mock.ExpectBegin()
 	mock.ExpectExec(`UPDATE "content_translations" SET`).
 		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectCommit()
@@ -52,22 +56,28 @@ func TestM3A5SoftDeleteMapsStaleTranslationVersionToConflict(t *testing.T) {
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
-// The workflow only moves content whose item and translation have the same
-// status, so an edit must change both.
-func TestUpdateReturnsTheContentItemToTheStatusOfItsTranslation(t *testing.T) {
+// The row lock of the item comes first and its status last, so that writers of
+// two languages cannot sum up old states.
+func TestUpdateSumsUpTheLanguagesOfTheItem(t *testing.T) {
 	t.Parallel()
 
 	db, mock := contentRepositoryDatabase(t)
 	repository, err := NewContentRepository(db)
 	require.NoError(t, err)
-	mock.ExpectBegin()
-	mock.ExpectExec(`UPDATE "content_translations" SET`).WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectCommit()
-	mock.ExpectBegin()
-	mock.ExpectExec(`UPDATE "content_items" SET "status"=`).
-		WithArgs(publishingdomain.StatusDraft, sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
-		WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectCommit()
+	write := func(statement string, arguments ...driver.Value) {
+		mock.ExpectBegin()
+		expected := mock.ExpectExec(statement)
+		if len(arguments) > 0 {
+			expected.WithArgs(arguments...)
+		}
+		expected.WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectCommit()
+	}
+	write(`UPDATE "content_items" SET "updated_at"=`)
+	write(`UPDATE "content_translations" SET`)
+	mock.ExpectQuery(`SELECT "status" FROM "content_translations" .* FOR UPDATE`).
+		WillReturnRows(sqlmock.NewRows([]string{"status"}).AddRow("draft").AddRow("published"))
+	write(`UPDATE "content_items" SET "status"=`, publishingdomain.StatusPublished, sqlmock.AnyArg(), sqlmock.AnyArg())
 	mock.ExpectQuery("SELECT").WillReturnRows(sqlmock.NewRows([]string{"content_id"}))
 
 	_, err = repository.Update(context.Background(), ports.UpdateContentCommand{

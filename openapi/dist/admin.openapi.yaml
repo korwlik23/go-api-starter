@@ -4597,6 +4597,10 @@ components:
         change_summary:
           maxLength: 1000
           type: string
+        content_id:
+          description: Adds another language to this content. The kind and the content key must match it.
+          format: uuid
+          type: string
         content_key:
           maxLength: 128
           minLength: 1

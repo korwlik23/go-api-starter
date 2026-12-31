@@ -80,6 +80,8 @@ func NewContentMutations(
 const maxChangeSummary = 1000
 
 type CreateInput struct {
+	// ContentID adds a language to existing content. Kind and key must match it.
+	ContentID   string
 	AccountID   string
 	ActorUserID string
 	RequestID   string

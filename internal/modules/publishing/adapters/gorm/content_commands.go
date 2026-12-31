@@ -7,7 +7,6 @@ import (
 
 	"github.com/korwlik23/go-api-starter/internal/modules/publishing/ports"
 	"github.com/korwlik23/go-api-starter/internal/platform/databaseid"
-	gormdb "gorm.io/gorm"
 )
 
 func (repository *ContentRepository) Create(
@@ -38,19 +37,14 @@ func (repository *ContentRepository) Create(
 	if err != nil {
 		return ports.ContentDetail{}, ports.ErrInvalidContentRepository
 	}
-	if createErr := db.Table("content_items").Create(map[string]any{
-		"id":          contentID,
-		"account_id":  accountID,
-		"kind":        command.Item.Kind,
-		"content_key": command.Item.ContentKey,
-		"status":      command.Item.Status,
-		"version":     command.Item.Version,
-		"created_at":  command.Item.CreatedAt,
-		"updated_at":  command.Item.UpdatedAt,
-	}).Error; createErr != nil {
-		return ports.ContentDetail{}, contentWriteError("create content item", createErr)
+	if command.ExistingItem {
+		if err := joinItem(db, accountID, contentID, command); err != nil {
+			return ports.ContentDetail{}, err
+		}
+	} else if err := createItem(db, accountID, contentID, command.Item); err != nil {
+		return ports.ContentDetail{}, err
 	}
-	if createErr := db.Table("content_translations").Create(map[string]any{
+	values := map[string]any{
 		"id":              translationID,
 		"account_id":      accountID,
 		"content_id":      contentID,
@@ -70,8 +64,22 @@ func (repository *ContentRepository) Create(
 		"version":         command.Translation.Version,
 		"created_at":      command.Translation.CreatedAt,
 		"updated_at":      command.Translation.UpdatedAt,
-	}).Error; createErr != nil {
-		return ports.ContentDetail{}, contentWriteError("create content translation", createErr)
+	}
+	revived := int64(0)
+	if command.ExistingItem {
+		if revived, err = reviveTranslation(db, contentID, localeID, values); err != nil {
+			return ports.ContentDetail{}, err
+		}
+	}
+	if revived == 0 {
+		if createErr := db.Table("content_translations").Create(values).Error; createErr != nil {
+			return ports.ContentDetail{}, contentWriteError("create content translation", createErr)
+		}
+	}
+	if command.ExistingItem {
+		if _, err := sumUpItem(db, accountID, contentID, command.Item.UpdatedAt); err != nil {
+			return ports.ContentDetail{}, err
+		}
 	}
 	return repository.Get(ctx, command.Item.AccountID, command.Item.ID, localeCanonical)
 }
@@ -108,6 +116,11 @@ func (repository *ContentRepository) Update(
 	if err != nil {
 		return ports.ContentDetail{}, ports.ErrInvalidContentRepository
 	}
+	if exists, err := touchItem(db, accountID, contentID, command.Translation.UpdatedAt); err != nil {
+		return ports.ContentDetail{}, err
+	} else if !exists {
+		return ports.ContentDetail{}, ports.ErrContentNotFound
+	}
 	result := db.Table("content_translations").
 		Where(
 			"account_id = ? AND content_id = ? AND id = ? AND version = ? "+
@@ -137,18 +150,8 @@ func (repository *ContentRepository) Update(
 	if result.RowsAffected != 1 {
 		return ports.ContentDetail{}, ports.ErrContentConflict
 	}
-	itemResult := db.Table("content_items").
-		Where("account_id = ? AND id = ? AND deleted_at IS NULL", accountID, contentID).
-		Updates(map[string]any{
-			"status":     command.Translation.Status,
-			"version":    gormdb.Expr("version + ?", 1),
-			"updated_at": command.Translation.UpdatedAt,
-		})
-	if itemResult.Error != nil {
-		return ports.ContentDetail{}, fmt.Errorf("update content item: %w", itemResult.Error)
-	}
-	if itemResult.RowsAffected != 1 {
-		return ports.ContentDetail{}, ports.ErrContentNotFound
+	if _, err := sumUpItem(db, accountID, contentID, command.Translation.UpdatedAt); err != nil {
+		return ports.ContentDetail{}, err
 	}
 	return repository.Get(ctx, command.AccountID, command.ContentID, localeCanonical)
 }
@@ -173,6 +176,11 @@ func (repository *ContentRepository) SoftDelete(
 	if err != nil {
 		return ports.ErrContentNotFound
 	}
+	if exists, err := touchItem(db, accountID, contentID, command.DeletedAt); err != nil {
+		return err
+	} else if !exists {
+		return ports.ErrContentNotFound
+	}
 	translationResult := db.Table("content_translations").
 		Where(
 			"account_id = ? AND content_id = ? AND id = ? AND version = ? "+
@@ -190,20 +198,8 @@ func (repository *ContentRepository) SoftDelete(
 	if translationResult.RowsAffected != 1 {
 		return ports.ErrContentConflict
 	}
-	itemResult := db.Table("content_items").
-		Where("account_id = ? AND id = ? AND deleted_at IS NULL", accountID, contentID).
-		Updates(map[string]any{
-			"deleted_at": command.DeletedAt,
-			"version":    gormdb.Expr("version + ?", 1),
-			"updated_at": command.DeletedAt,
-		})
-	if itemResult.Error != nil {
-		return fmt.Errorf("delete content item: %w", itemResult.Error)
-	}
-	if itemResult.RowsAffected != 1 {
-		return ports.ErrContentNotFound
-	}
-	return nil
+	_, err = sumUpItem(db, accountID, contentID, command.DeletedAt)
+	return err
 }
 
 func (repository *ContentRepository) resolveLocaleID(

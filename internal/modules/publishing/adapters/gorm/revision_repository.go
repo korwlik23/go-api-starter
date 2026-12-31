@@ -251,6 +251,11 @@ func (repository *RevisionRepository) RestoreContent(
 	if command.Detail.TranslationStatus == publishingdomain.StatusPublished {
 		publishedAt = updatedAt
 	}
+	if exists, err := touchItem(db, accountID, contentID, updatedAt); err != nil {
+		return ports.ContentDetail{}, err
+	} else if !exists {
+		return ports.ContentDetail{}, ports.ErrContentNotFound
+	}
 	translationResult := db.Table("content_translations").Where(
 		"account_id = ? AND content_id = ? AND id = ? AND version = ? AND deleted_at IS NULL",
 		accountID, contentID, translationID, command.ExpectedVersion,
@@ -272,17 +277,9 @@ func (repository *RevisionRepository) RestoreContent(
 	if translationResult.RowsAffected != 1 {
 		return ports.ContentDetail{}, ports.ErrRevisionConflict
 	}
-	itemResult := db.Table("content_items").Where(
-		"account_id = ? AND id = ? AND deleted_at IS NULL", accountID, contentID,
-	).Updates(map[string]any{
-		"status": command.Detail.ContentStatus, "version": gormdb.Expr("version + ?", 1),
-		"updated_at": updatedAt,
-	})
-	if itemResult.Error != nil {
-		return ports.ContentDetail{}, fmt.Errorf("restore content item: %w", itemResult.Error)
-	}
-	if itemResult.RowsAffected != 1 {
-		return ports.ContentDetail{}, ports.ErrContentNotFound
+	command.Detail.ContentStatus, err = sumUpItem(db, accountID, contentID, updatedAt)
+	if err != nil {
+		return ports.ContentDetail{}, err
 	}
 	command.Detail.ContentVersion++
 	command.Detail.TranslationVersion = command.ExpectedVersion + 1

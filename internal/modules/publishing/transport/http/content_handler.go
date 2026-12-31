@@ -80,6 +80,7 @@ type contentAEORequest struct {
 }
 
 type contentMutationRequest struct {
+	ContentID       string                   `json:"content_id"`
 	Kind            string                   `json:"kind"`
 	ContentKey      string                   `json:"content_key"`
 	TranslationID   string                   `json:"translation_id"`
@@ -158,6 +159,7 @@ func (handler *ContentHandler) create(ctx *gin.Context, forcedKind *publishingdo
 	result, err := handler.manager.Create(ctx.Request.Context(), contentapp.CreateInput{
 		AccountID: accountID, ActorUserID: userID,
 		RequestID: platformmiddleware.RequestIDFromContext(ctx.Request.Context()),
+		ContentID: request.ContentID,
 		Kind:      publishingdomain.Kind(request.Kind), ContentKey: request.ContentKey,
 		Locale: request.Locale, Slug: request.Slug, Path: request.Path,
 		Title: request.Title, Excerpt: request.Excerpt, Blocks: request.Blocks,
