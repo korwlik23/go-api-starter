@@ -1,0 +1,68 @@
+paths:
+  /auth/tokens:
+    post:
+      tags: [Access tokens]
+      summary: Trade a session or an API key for a short-lived access token.
+      description: >-
+        Available only when MODULES_ENABLED includes jwt; otherwise 404. The token
+        lasts 15 minutes and is sent as "Authorization: Bearer <token>", without a
+        cookie. It works on routes that check a permission it lists. A token cannot
+        be traded for another one, and there are no refresh tokens. A caller with an
+        API key sends the key as bearer instead of the cookie and CSRF token.
+      operationId: issueAccessToken
+      x-surfaces: [admin]
+      security: [{SessionCookie: [], CSRFToken: []}]
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/AccessTokenRequest'}}}
+      responses:
+        '201':
+          description: The token; it is not stored and cannot be shown again.
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AccessToken'}}}
+        '400': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+        '429': {$ref: ../../common/errors.yaml#/components/responses/TooManyRequests}
+  /auth/jwks:
+    get:
+      tags: [Access tokens]
+      summary: Read the public keys that verify access tokens.
+      operationId: getAccessTokenKeys
+      x-surfaces: [admin]
+      security: []
+      responses:
+        '200':
+          description: A JSON Web Key Set (RFC 7517).
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AccessTokenKeys'}}}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+        '429': {$ref: ../../common/errors.yaml#/components/responses/TooManyRequests}
+components:
+  schemas:
+    AccessTokenRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        scopes:
+          type: array
+          maxItems: 256
+          description: Permissions the token may use. Without it, everything the caller may pass on.
+          items: {type: string}
+    AccessToken:
+      type: object
+      additionalProperties: false
+      required: [access_token, token_type, expires_in, scopes]
+      properties:
+        access_token: {type: string}
+        token_type: {type: string, enum: [Bearer]}
+        expires_in: {type: integer, description: Seconds.}
+        scopes: {type: array, items: {type: string}}
+    AccessTokenKeys:
+      type: object
+      required: [keys]
+      properties:
+        keys: {type: array, items: {type: object, additionalProperties: true}}

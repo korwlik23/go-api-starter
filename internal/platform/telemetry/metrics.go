@@ -24,6 +24,7 @@ const (
 	AuthPassword     AuthMethod = "password"
 	AuthTOTP         AuthMethod = "totp"
 	AuthRecoveryCode AuthMethod = "recovery_code"
+	AuthOIDC         AuthMethod = "oidc"
 )
 
 // Metrics counts what the API does. Labels take values from a fixed set only:
@@ -61,7 +62,7 @@ func NewMetrics() *Metrics {
 		metrics.requests, metrics.duration, metrics.authFailures, metrics.rateDenied, metrics.cacheEvents,
 		collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 	)
-	for _, method := range []AuthMethod{AuthPassword, AuthTOTP, AuthRecoveryCode} {
+	for _, method := range []AuthMethod{AuthPassword, AuthTOTP, AuthRecoveryCode, AuthOIDC} {
 		metrics.authFailures.WithLabelValues(string(method))
 	}
 	return metrics

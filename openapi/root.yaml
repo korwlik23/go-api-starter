@@ -130,6 +130,20 @@ paths:
     $ref: ./modules/analytics/analytics.yaml#/paths/~1public~1analytics~1views
   /analytics/report:
     $ref: ./modules/analytics/analytics.yaml#/paths/~1analytics~1report
+  /auth/oidc/providers:
+    $ref: ./modules/oidc/oidc.yaml#/paths/~1auth~1oidc~1providers
+  /auth/oidc/{provider}/start:
+    $ref: ./modules/oidc/oidc.yaml#/paths/~1auth~1oidc~1{provider}~1start
+  /auth/oidc/{provider}/callback:
+    $ref: ./modules/oidc/oidc.yaml#/paths/~1auth~1oidc~1{provider}~1callback
+  /users/{user_id}/oidc-identities:
+    $ref: ./modules/oidc/oidc.yaml#/paths/~1users~1{user_id}~1oidc-identities
+  /users/{user_id}/oidc-identities/{identity_id}:
+    $ref: ./modules/oidc/oidc.yaml#/paths/~1users~1{user_id}~1oidc-identities~1{identity_id}
+  /auth/tokens:
+    $ref: ./modules/jwt/jwt.yaml#/paths/~1auth~1tokens
+  /auth/jwks:
+    $ref: ./modules/jwt/jwt.yaml#/paths/~1auth~1jwks
   /search/content:
     $ref: ./modules/search/search.yaml#/paths/~1search~1content
   /search/index:

@@ -11,6 +11,7 @@ require (
 	github.com/aws/smithy-go v1.28.10
 	github.com/getkin/kin-openapi v0.145.0
 	github.com/gin-gonic/gin v1.12.0
+	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/go-playground/validator/v10 v10.30.1
 	github.com/go-sql-driver/mysql v1.10.0
 	github.com/google/uuid v1.6.0

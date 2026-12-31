@@ -166,18 +166,29 @@ func buildPublicRuntime(
 			return fail(err)
 		}
 	}
+	limitTo := func(policy string) gin.HandlerFunc {
+		return platformmiddleware.RateLimit(platformmiddleware.RateLimitOptions{
+			Policy: policy, Limiter: metrics.RateLimits(rateLimits.limiter),
+			TrustedProxies: trustedProxies, ClientKey: rateLimits.clientKey, Logger: logger,
+		})
+	}
+	var accessTokens jwtRuntime
+	if enabledModules["jwt"] {
+		accessTokens, err = buildJWTRuntime(db, cfg, authorization, identity, limitTo(accessTokenPolicy))
+		if err != nil {
+			return fail(err)
+		}
+		identity, err = withAccessTokens(identity, accessTokens, logger)
+		if err != nil {
+			return fail(err)
+		}
+	}
 	var featureFlags featureFlagsRuntime
 	if enabledModules["feature_flags"] {
 		featureFlags, err = buildFeatureFlagsRuntime(authorization)
 		if err != nil {
 			return fail(err)
 		}
-	}
-	limitTo := func(policy string) gin.HandlerFunc {
-		return platformmiddleware.RateLimit(platformmiddleware.RateLimitOptions{
-			Policy: policy, Limiter: metrics.RateLimits(rateLimits.limiter),
-			TrustedProxies: trustedProxies, ClientKey: rateLimits.clientKey, Logger: logger,
-		})
 	}
 	var webhooks webhooksRuntime
 	var subscribers []events.Subscriber
@@ -208,6 +219,14 @@ func buildPublicRuntime(
 	var analytics analyticsRuntime
 	if enabledModules["analytics"] {
 		analytics, err = buildAnalyticsRuntime(db, cfg, authorization, limitTo(pageViewPolicy))
+		if err != nil {
+			return fail(err)
+		}
+	}
+
+	var oidc oidcRuntime
+	if enabledModules["oidc"] {
+		oidc, err = buildOIDCRuntime(cfg, authorization, identity, metrics, logger)
 		if err != nil {
 			return fail(err)
 		}
@@ -272,6 +291,8 @@ func buildPublicRuntime(
 	RegisterSearchRoutes(router.Group("/api/v1"), search, identity)
 	RegisterImportExportRoutes(router.Group("/api/v1"), importExport, identity)
 	RegisterAnalyticsRoutes(router.Group("/api/v1"), analytics, identity)
+	RegisterJWTRoutes(router.Group("/api/v1"), accessTokens, identity)
+	RegisterOIDCRoutes(router.Group("/api/v1"), oidc, identity)
 	protectedSystem := router.Group("/api/v1")
 	protectedSystem.Use(identity.authenticate, identity.csrf)
 	RegisterProtectedSystemRoutes(

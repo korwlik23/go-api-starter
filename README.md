@@ -213,6 +213,54 @@ the pages of those who agree.
 - Totals older than `ANALYTICS_RETENTION_DAYS` (400) are deleted every hour.
 - The same existing-install limit as API keys applies to the permission.
 
+## Signing in through a provider (optional module)
+
+Off by default. Set `MODULES_ENABLED=oidc`, run migrations, and describe the OpenID Connect providers:
+
+```dotenv
+OIDC_PROVIDERS=google
+OIDC_ISSUERS=google=https://accounts.google.com
+OIDC_CLIENT_IDS=google=<client id>
+OIDC_CLIENT_SECRETS=google=<client secret>
+OIDC_DISPLAY_NAMES=google=Google
+```
+
+Several providers go in the same variables, separated by commas. Register `<ADMIN_ORIGIN>/login/oidc/<provider>` as the
+redirect address at the provider. An empty `OIDC_PROVIDERS` shows no button.
+
+| Route | Access |
+| --- | --- |
+| `GET /api/v1/auth/oidc/providers` | public |
+| `POST /api/v1/auth/oidc/{provider}/start`, `.../callback` | anonymous session and CSRF token |
+| `GET /api/v1/users/{user_id}/oidc-identities` | `oidc.identities.read.system` |
+| `POST`, `DELETE /api/v1/users/{user_id}/oidc-identities` | `oidc.identities.manage.system` |
+
+- No account is ever created here. A first sign-in is linked to the active account with the same address, only when the
+  provider says it verified that address. `OIDC_LINK_BY_EMAIL=false` turns this off; an administrator then links people
+  by their permanent id (`sub`). List only providers you trust to verify addresses.
+- An account with MFA still has to pass it. Disabling a user stops provider sign-ins too.
+- Authorization code with PKCE. State and nonce are bound to the browser session, last 10 minutes and work once. Only
+  hashes are stored. Tokens of the provider are checked and thrown away.
+- Whoever may manage links can let anybody sign in as any user. Grant that permission as carefully as user management.
+  Links are recorded in the audit log. Removing one does not end open sessions.
+- Providers must be reachable on a public address over HTTPS: like all outgoing calls, these refuse internal addresses.
+
+## Access tokens (optional module)
+
+Off by default. For clients that cannot keep a cookie, such as a mobile app or a script. The Admin keeps using its session.
+Set `MODULES_ENABLED=jwt` and `JWT_SIGNING_KEYS_B64` (`openssl rand -base64 32`, written as `1:<key>`).
+
+`POST /api/v1/auth/tokens` trades a session, or an API key with the scope `jwt.tokens.issue.own`, for a token that lasts 15
+minutes. Send it as `Authorization: Bearer <token>`. An optional `{"scopes": [...]}` narrows it.
+
+- A token lists its permissions and works only on routes that check one of them. It cannot create API keys or another
+  token, and there are no refresh tokens.
+- Every request checks the user again: a new password or a disabled user ends all tokens at once. A revoked API key does
+  not: tokens it already got run out within 15 minutes.
+- Tokens are signed with Ed25519. `GET /api/v1/auth/jwks` publishes the public keys. A service that checks tokens on its
+  own must check the issuer and audience (both `API_ORIGIN`) and the type `at+jwt`, and does not notice a disabled user.
+- To change the key, add a version, make it active with `JWT_SIGNING_ACTIVE_VERSION`, and remove the old one after 15 minutes.
+
 ## Import and export (optional module)
 
 Off by default. Set `MODULES_ENABLED=import_export`, then run migrations. It moves content and settings between

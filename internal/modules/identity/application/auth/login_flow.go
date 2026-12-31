@@ -86,6 +86,17 @@ func (flow *LoginFlow) Execute(
 	if err != nil {
 		return LoginResult{}, err
 	}
+	return flow.SignIn(ctx, user, command.CurrentSessionHash)
+}
+
+// SignIn turns the anonymous session into one of user, whose identity the
+// caller has already proven. An account with MFA still has to pass it, however
+// the person signed in.
+func (flow *LoginFlow) SignIn(
+	ctx context.Context,
+	user identitydomain.User,
+	currentSessionHash identitydomain.TokenHash,
+) (LoginResult, error) {
 	if user.ID == "" || user.AuthorizationVersion < 1 {
 		return LoginResult{}, ErrInvalidLoginFlow
 	}
@@ -101,14 +112,14 @@ func (flow *LoginFlow) Execute(
 		status = LoginStatusMFAPending
 		rotation, err = flow.rotator.MFAPending(
 			ctx,
-			command.CurrentSessionHash,
+			currentSessionHash,
 			user.ID,
 			user.AuthorizationVersion,
 		)
 	} else {
 		rotation, err = flow.rotator.Authenticated(
 			ctx,
-			command.CurrentSessionHash,
+			currentSessionHash,
 			user.ID,
 			user.AuthorizationVersion,
 		)

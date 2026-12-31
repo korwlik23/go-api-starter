@@ -166,6 +166,30 @@ func Load(lookup LookupFunc) (Config, error) {
 	if cfg.Analytics.RetentionDays, err = defaultIntValue(lookup, "ANALYTICS_RETENTION_DAYS", 400); err != nil {
 		return Config{}, err
 	}
+	if cfg.OIDC.Providers, err = optionalListValue(lookup, "OIDC_PROVIDERS"); err != nil {
+		return Config{}, err
+	}
+	if cfg.OIDC.Issuers, err = optionalStringValue(lookup, "OIDC_ISSUERS"); err != nil {
+		return Config{}, err
+	}
+	if cfg.OIDC.ClientIDs, err = optionalStringValue(lookup, "OIDC_CLIENT_IDS"); err != nil {
+		return Config{}, err
+	}
+	if cfg.OIDC.ClientSecrets, err = optionalRawValue(lookup, "OIDC_CLIENT_SECRETS"); err != nil {
+		return Config{}, err
+	}
+	if cfg.OIDC.DisplayNames, err = optionalStringValue(lookup, "OIDC_DISPLAY_NAMES"); err != nil {
+		return Config{}, err
+	}
+	if cfg.OIDC.LinkByEmail, err = defaultBoolValue(lookup, "OIDC_LINK_BY_EMAIL", true); err != nil {
+		return Config{}, err
+	}
+	if cfg.JWT.ActiveKeyVersion, err = defaultInt64Value(lookup, "JWT_SIGNING_ACTIVE_VERSION", 1); err != nil {
+		return Config{}, err
+	}
+	if cfg.JWT.SigningKeys, err = optionalRawValue(lookup, "JWT_SIGNING_KEYS_B64"); err != nil {
+		return Config{}, err
+	}
 	if cfg.Localization.InitialLocales, err = listValue(lookup, "INITIAL_LOCALES"); err != nil {
 		return Config{}, err
 	}

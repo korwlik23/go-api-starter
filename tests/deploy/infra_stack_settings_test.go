@@ -17,7 +17,7 @@ func TestEverySettingInTheExampleEnvironmentReachesTheCompose(t *testing.T) {
 	known, err := os.ReadFile(filepath.Join("..", "..", ".env.example"))
 	require.NoError(t, err)
 	settings := projectEnv(t)
-	for _, required := range []string{"MODULES_ENABLED", "WEBHOOK_ENCRYPTION_KEYS_B64", "ANALYTICS_RETENTION_DAYS"} {
+	for _, required := range []string{"MODULES_ENABLED", "WEBHOOK_ENCRYPTION_KEYS_B64", "ANALYTICS_RETENTION_DAYS", "OIDC_PROVIDERS", "OIDC_CLIENT_SECRETS", "JWT_SIGNING_KEYS_B64"} {
 		require.Contains(t, settings, required)
 	}
 	text := string(compose)

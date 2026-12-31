@@ -31,6 +31,8 @@ type Config struct {
 	Modules        ModulesConfig
 	Webhooks       WebhooksConfig
 	Analytics      AnalyticsConfig
+	OIDC           OIDCConfig
+	JWT            JWTConfig
 }
 
 // ModulesConfig lists the optional modules this deployment turns on. Core and

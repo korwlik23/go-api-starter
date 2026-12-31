@@ -60,6 +60,8 @@ func TestModuleMatrixRunsTheRealAPI(t *testing.T) {
 					switch {
 					case !enabled[manifest.ID]:
 						require.Equal(t, http.StatusNotFound, status, "%s %s is off", route.Method, route.Path)
+					case strings.HasPrefix(route.Path, "/api/v1/auth/") && route.Method != http.MethodGet:
+						require.Equal(t, http.StatusForbidden, status, "%s %s needs a CSRF token", route.Method, route.Path)
 					case route.Permission != "":
 						require.Contains(t, []int{http.StatusUnauthorized, http.StatusForbidden}, status,
 							"%s %s needs a signed-in user", route.Method, route.Path)

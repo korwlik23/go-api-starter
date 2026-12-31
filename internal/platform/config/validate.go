@@ -86,6 +86,12 @@ func Validate(cfg Config) error {
 	if err := validateWebhooksConfig(cfg); err != nil {
 		return err
 	}
+	if err := validateOIDCConfig(cfg); err != nil {
+		return err
+	}
+	if err := validateJWTConfig(cfg); err != nil {
+		return err
+	}
 	if err := ValidateAuthAttemptConfig(cfg.Authentication.Attempts); err != nil {
 		return err
 	}

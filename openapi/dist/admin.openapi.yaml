@@ -343,6 +343,28 @@ paths:
       summary: Issue a CSRF token, keeping a live session or starting an anonymous pre-auth one.
       tags:
         - Identity
+  /auth/jwks:
+    get:
+      operationId: getAccessTokenKeys
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessTokenKeys'
+          description: A JSON Web Key Set (RFC 7517).
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security: []
+      summary: Read the public keys that verify access tokens.
+      tags:
+        - Access tokens
   /auth/login:
     post:
       operationId: login
@@ -557,6 +579,123 @@ paths:
       summary: Verify a pending MFA challenge and rotate to an authenticated session.
       tags:
         - Identity
+  /auth/oidc/providers:
+    get:
+      description: Available only when MODULES_ENABLED includes oidc; otherwise 404.
+      operationId: listOIDCProviders
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OIDCProviderList'
+          description: The configured providers, in the configured order.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security: []
+      summary: List the providers people can sign in with.
+      tags:
+        - OIDC
+  /auth/oidc/{provider}/callback:
+    post:
+      description: 'Works once per state and only in the browser session that started. Never creates an account: the identity must be linked, or its address verified by the provider and equal to the address of an active account. An account with MFA still has to pass it.'
+      operationId: completeOIDCLogin
+      parameters:
+        - $ref: '#/components/parameters/OIDCProviderID'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OIDCCallbackRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginAuthenticatedResponse'
+          description: Signed in; the session was rotated.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Set-Cookie:
+              schema:
+                type: string
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginMFAPendingResponse'
+          description: The identity was accepted but MFA verification is pending.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Set-Cookie:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: The provider did not answer as expected.
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Finish a sign-in with the code of the provider.
+      tags:
+        - OIDC
+  /auth/oidc/{provider}/start:
+    post:
+      description: Binds the sign-in to the anonymous session for ten minutes. Send the browser to the returned address; the provider sends it back to /login/oidc/{provider} of the Admin with a code and a state.
+      operationId: startOIDCLogin
+      parameters:
+        - $ref: '#/components/parameters/OIDCProviderID'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OIDCStart'
+          description: Where to send the browser.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: The provider did not answer as expected.
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Start a sign-in with a provider.
+      tags:
+        - OIDC
   /auth/password/recovery:
     post:
       operationId: requestPasswordRecovery
@@ -735,6 +874,43 @@ paths:
       summary: Revoke another active session owned by the authenticated principal.
       tags:
         - Identity
+  /auth/tokens:
+    post:
+      description: 'Available only when MODULES_ENABLED includes jwt; otherwise 404. The token lasts 15 minutes and is sent as "Authorization: Bearer <token>", without a cookie. It works on routes that check a permission it lists. A token cannot be traded for another one, and there are no refresh tokens. A caller with an API key sends the key as bearer instead of the cookie and CSRF token.'
+      operationId: issueAccessToken
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessTokenRequest'
+        required: false
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessToken'
+          description: The token; it is not stored and cannot be shown again.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Trade a session or an API key for a short-lived access token.
+      tags:
+        - Access tokens
   /auth/verification/resend:
     post:
       operationId: resendIdentityVerification
@@ -3652,6 +3828,89 @@ paths:
       tags:
         - Identity
       x-required-permission: identity.users.update.system
+  /users/{user_id}/oidc-identities:
+    get:
+      operationId: listUserOIDCIdentities
+      parameters:
+        - $ref: '#/components/parameters/OIDCUserID'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OIDCIdentityList'
+          description: The linked identities.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security:
+        - SessionCookie: []
+      summary: List the provider identities that can sign in as a user.
+      tags:
+        - OIDC
+    post:
+      operationId: linkUserOIDCIdentity
+      parameters:
+        - $ref: '#/components/parameters/OIDCUserID'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OIDCLinkRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OIDCIdentity'
+          description: Linked.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Let a provider identity sign in as a user.
+      tags:
+        - OIDC
+  /users/{user_id}/oidc-identities/{identity_id}:
+    delete:
+      description: Sessions that are open already stay open.
+      operationId: unlinkUserOIDCIdentity
+      parameters:
+        - $ref: '#/components/parameters/OIDCUserID'
+        - in: path
+          name: identity_id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        '204':
+          description: Unlinked.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security:
+        - CSRFToken: []
+          SessionCookie: []
+      summary: Stop a provider identity from signing in as a user.
+      tags:
+        - OIDC
   /users/{user_id}/password/reset:
     post:
       operationId: requestAdminUserPasswordReset
@@ -3955,6 +4214,20 @@ components:
         maxLength: 255
         minLength: 2
         type: string
+    OIDCProviderID:
+      in: path
+      name: provider
+      required: true
+      schema:
+        maxLength: 32
+        type: string
+    OIDCUserID:
+      in: path
+      name: user_id
+      required: true
+      schema:
+        format: uuid
+        type: string
     Page:
       description: One-based page number.
       in: query
@@ -4134,6 +4407,48 @@ components:
           type: array
       required:
         - items
+      type: object
+    AccessToken:
+      additionalProperties: false
+      properties:
+        access_token:
+          type: string
+        expires_in:
+          description: Seconds.
+          type: integer
+        scopes:
+          items:
+            type: string
+          type: array
+        token_type:
+          enum:
+            - Bearer
+          type: string
+      required:
+        - access_token
+        - token_type
+        - expires_in
+        - scopes
+      type: object
+    AccessTokenKeys:
+      properties:
+        keys:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+      required:
+        - keys
+      type: object
+    AccessTokenRequest:
+      additionalProperties: false
+      properties:
+        scopes:
+          description: Permissions the token may use. Without it, everything the caller may pass on.
+          items:
+            type: string
+          maxItems: 256
+          type: array
       type: object
     AccountRoleAssignmentRequest:
       additionalProperties: false
@@ -6171,6 +6486,97 @@ components:
           type: array
       required:
         - items
+      type: object
+    OIDCCallbackRequest:
+      additionalProperties: false
+      properties:
+        code:
+          maxLength: 4096
+          minLength: 1
+          type: string
+        state:
+          maxLength: 128
+          minLength: 1
+          type: string
+      required:
+        - code
+        - state
+      type: object
+    OIDCIdentity:
+      additionalProperties: false
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        id:
+          type: string
+        last_login_at:
+          format: date-time
+          type: string
+        provider:
+          type: string
+        subject:
+          type: string
+      required:
+        - id
+        - provider
+        - subject
+        - created_at
+      type: object
+    OIDCIdentityList:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/OIDCIdentity'
+          type: array
+      required:
+        - items
+      type: object
+    OIDCLinkRequest:
+      additionalProperties: false
+      properties:
+        provider:
+          maxLength: 32
+          minLength: 1
+          type: string
+        subject:
+          description: The permanent id (sub) of the person at the provider.
+          maxLength: 255
+          minLength: 1
+          type: string
+      required:
+        - provider
+        - subject
+      type: object
+    OIDCProvider:
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      required:
+        - id
+        - name
+      type: object
+    OIDCProviderList:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/OIDCProvider'
+          type: array
+      required:
+        - items
+      type: object
+    OIDCStart:
+      additionalProperties: false
+      properties:
+        authorization_url:
+          type: string
+      required:
+        - authorization_url
       type: object
     OperationJob:
       properties:

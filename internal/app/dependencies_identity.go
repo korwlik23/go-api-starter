@@ -44,6 +44,10 @@ type identityRuntime struct {
 	// csrfAllowingBearer replaces csrf when the api_keys module is enabled.
 	csrfAllowingBearer gin.HandlerFunc
 	cookieName         string
+	// What an optional way of signing in needs to end in a normal session.
+	signIn      *authapp.LoginFlow
+	users       *identitygorm.UserRepository
+	writeCookie identityhttp.SessionCookieWriter
 }
 
 func buildIdentityRuntime(
@@ -184,5 +188,6 @@ func buildIdentityRuntime(
 		adminUserLifecycle: adminUserLifecycle, rateLimits: rateLimits,
 		authenticate: authenticate, csrf: csrf,
 		csrfAllowingBearer: csrfAllowingBearer, cookieName: cookie.Name(),
+		signIn: useCases.login, users: repositories.users, writeCookie: cookie.Write,
 	}, nil
 }

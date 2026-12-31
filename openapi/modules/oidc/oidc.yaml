@@ -1,0 +1,177 @@
+paths:
+  /auth/oidc/providers:
+    get:
+      tags: [OIDC]
+      summary: List the providers people can sign in with.
+      description: Available only when MODULES_ENABLED includes oidc; otherwise 404.
+      operationId: listOIDCProviders
+      x-surfaces: [admin]
+      security: []
+      responses:
+        '200':
+          description: The configured providers, in the configured order.
+          content: {application/json: {schema: {$ref: '#/components/schemas/OIDCProviderList'}}}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+        '429': {$ref: ../../common/errors.yaml#/components/responses/TooManyRequests}
+  /auth/oidc/{provider}/start:
+    post:
+      tags: [OIDC]
+      summary: Start a sign-in with a provider.
+      description: >-
+        Binds the sign-in to the anonymous session for ten minutes. Send the
+        browser to the returned address; the provider sends it back to
+        /login/oidc/{provider} of the Admin with a code and a state.
+      operationId: startOIDCLogin
+      x-surfaces: [admin]
+      security: [{SessionCookie: [], CSRFToken: []}]
+      parameters: [{$ref: '#/components/parameters/OIDCProviderID'}]
+      responses:
+        '200':
+          description: Where to send the browser.
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/OIDCStart'}}}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+        '429': {$ref: ../../common/errors.yaml#/components/responses/TooManyRequests}
+        '502': {description: The provider did not answer as expected., content: {application/json: {schema: {$ref: ../../common/errors.yaml#/components/schemas/ErrorEnvelope}}}}
+  /auth/oidc/{provider}/callback:
+    post:
+      tags: [OIDC]
+      summary: Finish a sign-in with the code of the provider.
+      description: >-
+        Works once per state and only in the browser session that started. Never
+        creates an account: the identity must be linked, or its address verified by
+        the provider and equal to the address of an active account. An account with
+        MFA still has to pass it.
+      operationId: completeOIDCLogin
+      x-surfaces: [admin]
+      security: [{SessionCookie: [], CSRFToken: []}]
+      parameters: [{$ref: '#/components/parameters/OIDCProviderID'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/OIDCCallbackRequest'}}}
+      responses:
+        '200':
+          description: Signed in; the session was rotated.
+          headers:
+            Cache-Control: {schema: {type: string}}
+            Set-Cookie: {schema: {type: string}}
+          content: {application/json: {schema: {$ref: ../identity/auth.yaml#/components/schemas/LoginAuthenticatedResponse}}}
+        '202':
+          description: The identity was accepted but MFA verification is pending.
+          headers:
+            Cache-Control: {schema: {type: string}}
+            Set-Cookie: {schema: {type: string}}
+          content: {application/json: {schema: {$ref: ../identity/auth.yaml#/components/schemas/LoginMFAPendingResponse}}}
+        '400': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+        '429': {$ref: ../../common/errors.yaml#/components/responses/TooManyRequests}
+        '502': {description: The provider did not answer as expected., content: {application/json: {schema: {$ref: ../../common/errors.yaml#/components/schemas/ErrorEnvelope}}}}
+  /users/{user_id}/oidc-identities:
+    get:
+      tags: [OIDC]
+      summary: List the provider identities that can sign in as a user.
+      operationId: listUserOIDCIdentities
+      x-surfaces: [admin]
+      security: [{SessionCookie: []}]
+      parameters: [{$ref: '#/components/parameters/OIDCUserID'}]
+      responses:
+        '200':
+          description: The linked identities.
+          content: {application/json: {schema: {$ref: '#/components/schemas/OIDCIdentityList'}}}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+    post:
+      tags: [OIDC]
+      summary: Let a provider identity sign in as a user.
+      operationId: linkUserOIDCIdentity
+      x-surfaces: [admin]
+      security: [{SessionCookie: [], CSRFToken: []}]
+      parameters: [{$ref: '#/components/parameters/OIDCUserID'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/OIDCLinkRequest'}}}
+      responses:
+        '201':
+          description: Linked.
+          content: {application/json: {schema: {$ref: '#/components/schemas/OIDCIdentity'}}}
+        '400': {$ref: ../../common/errors.yaml#/components/responses/BadRequest}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+        '409': {$ref: ../../common/errors.yaml#/components/responses/Conflict}
+  /users/{user_id}/oidc-identities/{identity_id}:
+    delete:
+      tags: [OIDC]
+      summary: Stop a provider identity from signing in as a user.
+      description: Sessions that are open already stay open.
+      operationId: unlinkUserOIDCIdentity
+      x-surfaces: [admin]
+      security: [{SessionCookie: [], CSRFToken: []}]
+      parameters:
+        - {$ref: '#/components/parameters/OIDCUserID'}
+        - {name: identity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Unlinked.}
+        '401': {$ref: ../../common/errors.yaml#/components/responses/Unauthorized}
+        '403': {$ref: ../../common/errors.yaml#/components/responses/Forbidden}
+        '404': {$ref: ../../common/errors.yaml#/components/responses/NotFound}
+components:
+  parameters:
+    OIDCProviderID: {name: provider, in: path, required: true, schema: {type: string, maxLength: 32}}
+    OIDCUserID: {name: user_id, in: path, required: true, schema: {type: string, format: uuid}}
+  schemas:
+    OIDCProvider:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+    OIDCProviderList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/OIDCProvider'}}
+    OIDCStart:
+      type: object
+      additionalProperties: false
+      required: [authorization_url]
+      properties:
+        authorization_url: {type: string}
+    OIDCCallbackRequest:
+      type: object
+      additionalProperties: false
+      required: [code, state]
+      properties:
+        code: {type: string, minLength: 1, maxLength: 4096}
+        state: {type: string, minLength: 1, maxLength: 128}
+    OIDCLinkRequest:
+      type: object
+      additionalProperties: false
+      required: [provider, subject]
+      properties:
+        provider: {type: string, minLength: 1, maxLength: 32}
+        subject: {type: string, minLength: 1, maxLength: 255, description: The permanent id (sub) of the person at the provider.}
+    OIDCIdentity:
+      type: object
+      additionalProperties: false
+      required: [id, provider, subject, created_at]
+      properties:
+        id: {type: string}
+        provider: {type: string}
+        subject: {type: string}
+        created_at: {type: string, format: date-time}
+        last_login_at: {type: string, format: date-time}
+    OIDCIdentityList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/OIDCIdentity'}}

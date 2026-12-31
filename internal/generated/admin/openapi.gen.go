@@ -19,6 +19,21 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AccessTokenTokenType.
+const (
+	Bearer AccessTokenTokenType = "Bearer"
+)
+
+// Valid indicates whether the value is a known member of the AccessTokenTokenType enum.
+func (e AccessTokenTokenType) Valid() bool {
+	switch e {
+	case Bearer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AccountRoleAssignmentRequestScope.
 const (
 	AccountRoleAssignmentRequestScopeAccount AccountRoleAssignmentRequestScope = "account"
@@ -1603,6 +1618,30 @@ type APIKeyListResponse struct {
 	Items []APIKey `json:"items"`
 }
 
+// AccessToken defines model for AccessToken.
+type AccessToken struct {
+	AccessToken string `json:"access_token"`
+
+	// ExpiresIn Seconds.
+	ExpiresIn int                  `json:"expires_in"`
+	Scopes    []string             `json:"scopes"`
+	TokenType AccessTokenTokenType `json:"token_type"`
+}
+
+// AccessTokenTokenType defines model for AccessToken.TokenType.
+type AccessTokenTokenType string
+
+// AccessTokenKeys defines model for AccessTokenKeys.
+type AccessTokenKeys struct {
+	Keys []map[string]interface{} `json:"keys"`
+}
+
+// AccessTokenRequest defines model for AccessTokenRequest.
+type AccessTokenRequest struct {
+	// Scopes Permissions the token may use. Without it, everything the caller may pass on.
+	Scopes *[]string `json:"scopes,omitempty"`
+}
+
 // AccountRoleAssignmentRequest defines model for AccountRoleAssignmentRequest.
 type AccountRoleAssignmentRequest struct {
 	AccountId       string                            `json:"account_id"`
@@ -2477,6 +2516,50 @@ type NotificationListResponse struct {
 	Items []Notification `json:"items"`
 }
 
+// OIDCCallbackRequest defines model for OIDCCallbackRequest.
+type OIDCCallbackRequest struct {
+	Code  string `json:"code"`
+	State string `json:"state"`
+}
+
+// OIDCIdentity defines model for OIDCIdentity.
+type OIDCIdentity struct {
+	CreatedAt   time.Time  `json:"created_at"`
+	Id          string     `json:"id"`
+	LastLoginAt *time.Time `json:"last_login_at,omitempty"`
+	Provider    string     `json:"provider"`
+	Subject     string     `json:"subject"`
+}
+
+// OIDCIdentityList defines model for OIDCIdentityList.
+type OIDCIdentityList struct {
+	Items []OIDCIdentity `json:"items"`
+}
+
+// OIDCLinkRequest defines model for OIDCLinkRequest.
+type OIDCLinkRequest struct {
+	Provider string `json:"provider"`
+
+	// Subject The permanent id (sub) of the person at the provider.
+	Subject string `json:"subject"`
+}
+
+// OIDCProvider defines model for OIDCProvider.
+type OIDCProvider struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// OIDCProviderList defines model for OIDCProviderList.
+type OIDCProviderList struct {
+	Items []OIDCProvider `json:"items"`
+}
+
+// OIDCStart defines model for OIDCStart.
+type OIDCStart struct {
+	AuthorizationUrl string `json:"authorization_url"`
+}
+
 // OperationJob defines model for OperationJob.
 type OperationJob struct {
 	Attempts  int                    `json:"attempts"`
@@ -3168,6 +3251,12 @@ type ContentLimit = int
 // ContentLocale defines model for ContentLocale.
 type ContentLocale = string
 
+// OIDCProviderID defines model for OIDCProviderID.
+type OIDCProviderID = string
+
+// OIDCUserID defines model for OIDCUserID.
+type OIDCUserID = openapi_types.UUID
+
 // Page defines model for Page.
 type Page = int
 
@@ -3468,6 +3557,9 @@ type ConfirmMFAEnrollmentJSONRequestBody = MFAEnrollmentConfirmationRequest
 // VerifyMFAJSONRequestBody defines body for VerifyMFA for application/json ContentType.
 type VerifyMFAJSONRequestBody = MFAVerificationRequest
 
+// CompleteOIDCLoginJSONRequestBody defines body for CompleteOIDCLogin for application/json ContentType.
+type CompleteOIDCLoginJSONRequestBody = OIDCCallbackRequest
+
 // RequestPasswordRecoveryJSONRequestBody defines body for RequestPasswordRecovery for application/json ContentType.
 type RequestPasswordRecoveryJSONRequestBody = RecoveryRequest
 
@@ -3476,6 +3568,9 @@ type ResetPasswordJSONRequestBody = PasswordResetRequest
 
 // RegisterIdentityUserJSONRequestBody defines body for RegisterIdentityUser for application/json ContentType.
 type RegisterIdentityUserJSONRequestBody = RegistrationRequest
+
+// IssueAccessTokenJSONRequestBody defines body for IssueAccessToken for application/json ContentType.
+type IssueAccessTokenJSONRequestBody = AccessTokenRequest
 
 // ResendIdentityVerificationJSONRequestBody defines body for ResendIdentityVerification for application/json ContentType.
 type ResendIdentityVerificationJSONRequestBody = VerificationResendRequest
@@ -3608,6 +3703,9 @@ type CreateAdminUserJSONRequestBody = AdminUserCreateRequest
 
 // UpdateAdminUserJSONRequestBody defines body for UpdateAdminUser for application/json ContentType.
 type UpdateAdminUserJSONRequestBody = AdminUserUpdateRequest
+
+// LinkUserOIDCIdentityJSONRequestBody defines body for LinkUserOIDCIdentity for application/json ContentType.
+type LinkUserOIDCIdentityJSONRequestBody = OIDCLinkRequest
 
 // UpdateAdminUserStatusJSONRequestBody defines body for UpdateAdminUserStatus for application/json ContentType.
 type UpdateAdminUserStatusJSONRequestBody = AdminUserStatusRequest
@@ -3878,6 +3976,11 @@ type ClientInterface interface {
 	// Corresponds with GET /auth/csrf (the `GetCSRFToken` operationId).
 	GetCSRFToken(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAccessTokenKeys Read the public keys that verify access tokens.
+	//
+	// Corresponds with GET /auth/jwks (the `GetAccessTokenKeys` operationId).
+	GetAccessTokenKeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// LoginWithBody Authenticate with a pre-auth session and rotate its session state.
 	//
 	// Takes any type of body and a specified content type.
@@ -3935,6 +4038,38 @@ type ClientInterface interface {
 	// Corresponds with POST /auth/mfa/verify (the `VerifyMFA` operationId).
 	VerifyMFA(ctx context.Context, body VerifyMFAJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListOIDCProviders List the providers people can sign in with.
+	//
+	// Available only when MODULES_ENABLED includes oidc; otherwise 404.
+	//
+	// Corresponds with GET /auth/oidc/providers (the `ListOIDCProviders` operationId).
+	ListOIDCProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CompleteOIDCLoginWithBody Finish a sign-in with the code of the provider.
+	//
+	// Works once per state and only in the browser session that started. Never creates an account: the identity must be linked, or its address verified by the provider and equal to the address of an active account. An account with MFA still has to pass it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /auth/oidc/{provider}/callback (the `CompleteOIDCLogin` operationId).
+	CompleteOIDCLoginWithBody(ctx context.Context, provider OIDCProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CompleteOIDCLogin Finish a sign-in with the code of the provider.
+	//
+	// Works once per state and only in the browser session that started. Never creates an account: the identity must be linked, or its address verified by the provider and equal to the address of an active account. An account with MFA still has to pass it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /auth/oidc/{provider}/callback (the `CompleteOIDCLogin` operationId).
+	CompleteOIDCLogin(ctx context.Context, provider OIDCProviderID, body CompleteOIDCLoginJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartOIDCLogin Start a sign-in with a provider.
+	//
+	// Binds the sign-in to the anonymous session for ten minutes. Send the browser to the returned address; the provider sends it back to /login/oidc/{provider} of the Admin with a code and a state.
+	//
+	// Corresponds with POST /auth/oidc/{provider}/start (the `StartOIDCLogin` operationId).
+	StartOIDCLogin(ctx context.Context, provider OIDCProviderID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RequestPasswordRecoveryWithBody Request password recovery without revealing whether the account exists.
 	//
 	// Takes any type of body and a specified content type.
@@ -3991,6 +4126,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /auth/sessions/{session_id} (the `RevokeSession` operationId).
 	RevokeSession(ctx context.Context, sessionId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// IssueAccessTokenWithBody Trade a session or an API key for a short-lived access token.
+	//
+	// Available only when MODULES_ENABLED includes jwt; otherwise 404. The token lasts 15 minutes and is sent as "Authorization: Bearer <token>", without a cookie. It works on routes that check a permission it lists. A token cannot be traded for another one, and there are no refresh tokens. A caller with an API key sends the key as bearer instead of the cookie and CSRF token.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /auth/tokens (the `IssueAccessToken` operationId).
+	IssueAccessTokenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// IssueAccessToken Trade a session or an API key for a short-lived access token.
+	//
+	// Available only when MODULES_ENABLED includes jwt; otherwise 404. The token lasts 15 minutes and is sent as "Authorization: Bearer <token>", without a cookie. It works on routes that check a permission it lists. A token cannot be traded for another one, and there are no refresh tokens. A caller with an API key sends the key as bearer instead of the cookie and CSRF token.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /auth/tokens (the `IssueAccessToken` operationId).
+	IssueAccessToken(ctx context.Context, body IssueAccessTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ResendIdentityVerificationWithBody Resend email verification without revealing whether an address is pending.
 	//
@@ -4861,6 +5014,32 @@ type ClientInterface interface {
 	// Corresponds with PATCH /users/{user_id} (the `UpdateAdminUser` operationId).
 	UpdateAdminUser(ctx context.Context, userId string, body UpdateAdminUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListUserOIDCIdentities List the provider identities that can sign in as a user.
+	//
+	// Corresponds with GET /users/{user_id}/oidc-identities (the `ListUserOIDCIdentities` operationId).
+	ListUserOIDCIdentities(ctx context.Context, userId OIDCUserID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LinkUserOIDCIdentityWithBody Let a provider identity sign in as a user.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /users/{user_id}/oidc-identities (the `LinkUserOIDCIdentity` operationId).
+	LinkUserOIDCIdentityWithBody(ctx context.Context, userId OIDCUserID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LinkUserOIDCIdentity Let a provider identity sign in as a user.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /users/{user_id}/oidc-identities (the `LinkUserOIDCIdentity` operationId).
+	LinkUserOIDCIdentity(ctx context.Context, userId OIDCUserID, body LinkUserOIDCIdentityJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UnlinkUserOIDCIdentity Stop a provider identity from signing in as a user.
+	//
+	// Sessions that are open already stay open.
+	//
+	// Corresponds with DELETE /users/{user_id}/oidc-identities/{identity_id} (the `UnlinkUserOIDCIdentity` operationId).
+	UnlinkUserOIDCIdentity(ctx context.Context, userId OIDCUserID, identityId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RequestAdminUserPasswordReset Send a password-reset link and immediately invalidate the user's sessions.
 	//
 	// Corresponds with POST /users/{user_id}/password/reset (the `RequestAdminUserPasswordReset` operationId).
@@ -5165,6 +5344,21 @@ func (c *Client) GetCSRFToken(ctx context.Context, reqEditors ...RequestEditorFn
 	return c.Client.Do(req)
 }
 
+// GetAccessTokenKeys Read the public keys that verify access tokens.
+//
+// Corresponds with GET /auth/jwks (the `GetAccessTokenKeys` operationId).
+func (c *Client) GetAccessTokenKeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAccessTokenKeysRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // LoginWithBody Authenticate with a pre-auth session and rotate its session state.
 //
 // Takes any type of body and a specified content type.
@@ -5312,6 +5506,78 @@ func (c *Client) VerifyMFA(ctx context.Context, body VerifyMFAJSONRequestBody, r
 	return c.Client.Do(req)
 }
 
+// ListOIDCProviders List the providers people can sign in with.
+//
+// Available only when MODULES_ENABLED includes oidc; otherwise 404.
+//
+// Corresponds with GET /auth/oidc/providers (the `ListOIDCProviders` operationId).
+func (c *Client) ListOIDCProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListOIDCProvidersRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CompleteOIDCLoginWithBody Finish a sign-in with the code of the provider.
+//
+// Works once per state and only in the browser session that started. Never creates an account: the identity must be linked, or its address verified by the provider and equal to the address of an active account. An account with MFA still has to pass it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /auth/oidc/{provider}/callback (the `CompleteOIDCLogin` operationId).
+func (c *Client) CompleteOIDCLoginWithBody(ctx context.Context, provider OIDCProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteOIDCLoginRequestWithBody(c.Server, provider, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CompleteOIDCLogin Finish a sign-in with the code of the provider.
+//
+// Works once per state and only in the browser session that started. Never creates an account: the identity must be linked, or its address verified by the provider and equal to the address of an active account. An account with MFA still has to pass it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /auth/oidc/{provider}/callback (the `CompleteOIDCLogin` operationId).
+func (c *Client) CompleteOIDCLogin(ctx context.Context, provider OIDCProviderID, body CompleteOIDCLoginJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteOIDCLoginRequest(c.Server, provider, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartOIDCLogin Start a sign-in with a provider.
+//
+// Binds the sign-in to the anonymous session for ten minutes. Send the browser to the returned address; the provider sends it back to /login/oidc/{provider} of the Admin with a code and a state.
+//
+// Corresponds with POST /auth/oidc/{provider}/start (the `StartOIDCLogin` operationId).
+func (c *Client) StartOIDCLogin(ctx context.Context, provider OIDCProviderID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartOIDCLoginRequest(c.Server, provider)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // RequestPasswordRecoveryWithBody Request password recovery without revealing whether the account exists.
 //
 // Takes any type of body and a specified content type.
@@ -5449,6 +5715,44 @@ func (c *Client) ListSessions(ctx context.Context, reqEditors ...RequestEditorFn
 // Corresponds with DELETE /auth/sessions/{session_id} (the `RevokeSession` operationId).
 func (c *Client) RevokeSession(ctx context.Context, sessionId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRevokeSessionRequest(c.Server, sessionId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// IssueAccessTokenWithBody Trade a session or an API key for a short-lived access token.
+//
+// Available only when MODULES_ENABLED includes jwt; otherwise 404. The token lasts 15 minutes and is sent as "Authorization: Bearer <token>", without a cookie. It works on routes that check a permission it lists. A token cannot be traded for another one, and there are no refresh tokens. A caller with an API key sends the key as bearer instead of the cookie and CSRF token.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /auth/tokens (the `IssueAccessToken` operationId).
+func (c *Client) IssueAccessTokenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewIssueAccessTokenRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// IssueAccessToken Trade a session or an API key for a short-lived access token.
+//
+// Available only when MODULES_ENABLED includes jwt; otherwise 404. The token lasts 15 minutes and is sent as "Authorization: Bearer <token>", without a cookie. It works on routes that check a permission it lists. A token cannot be traded for another one, and there are no refresh tokens. A caller with an API key sends the key as bearer instead of the cookie and CSRF token.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /auth/tokens (the `IssueAccessToken` operationId).
+func (c *Client) IssueAccessToken(ctx context.Context, body IssueAccessTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewIssueAccessTokenRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7658,6 +7962,72 @@ func (c *Client) UpdateAdminUser(ctx context.Context, userId string, body Update
 	return c.Client.Do(req)
 }
 
+// ListUserOIDCIdentities List the provider identities that can sign in as a user.
+//
+// Corresponds with GET /users/{user_id}/oidc-identities (the `ListUserOIDCIdentities` operationId).
+func (c *Client) ListUserOIDCIdentities(ctx context.Context, userId OIDCUserID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListUserOIDCIdentitiesRequest(c.Server, userId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LinkUserOIDCIdentityWithBody Let a provider identity sign in as a user.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /users/{user_id}/oidc-identities (the `LinkUserOIDCIdentity` operationId).
+func (c *Client) LinkUserOIDCIdentityWithBody(ctx context.Context, userId OIDCUserID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLinkUserOIDCIdentityRequestWithBody(c.Server, userId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LinkUserOIDCIdentity Let a provider identity sign in as a user.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /users/{user_id}/oidc-identities (the `LinkUserOIDCIdentity` operationId).
+func (c *Client) LinkUserOIDCIdentity(ctx context.Context, userId OIDCUserID, body LinkUserOIDCIdentityJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLinkUserOIDCIdentityRequest(c.Server, userId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UnlinkUserOIDCIdentity Stop a provider identity from signing in as a user.
+//
+// Sessions that are open already stay open.
+//
+// Corresponds with DELETE /users/{user_id}/oidc-identities/{identity_id} (the `UnlinkUserOIDCIdentity` operationId).
+func (c *Client) UnlinkUserOIDCIdentity(ctx context.Context, userId OIDCUserID, identityId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUnlinkUserOIDCIdentityRequest(c.Server, userId, identityId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // RequestAdminUserPasswordReset Send a password-reset link and immediately invalidate the user's sessions.
 //
 // Corresponds with POST /users/{user_id}/password/reset (the `RequestAdminUserPasswordReset` operationId).
@@ -8344,6 +8714,33 @@ func NewGetCSRFTokenRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetAccessTokenKeysRequest constructs an http.Request for the GetAccessTokenKeys method
+func NewGetAccessTokenKeysRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/jwks")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewLoginRequest calls the generic Login builder with application/json body
 func NewLoginRequest(server string, body LoginJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -8552,6 +8949,114 @@ func NewVerifyMFARequestWithBody(server string, contentType string, body io.Read
 	return req, nil
 }
 
+// NewListOIDCProvidersRequest constructs an http.Request for the ListOIDCProviders method
+func NewListOIDCProvidersRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/oidc/providers")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCompleteOIDCLoginRequest calls the generic CompleteOIDCLogin builder with application/json body
+func NewCompleteOIDCLoginRequest(server string, provider OIDCProviderID, body CompleteOIDCLoginJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCompleteOIDCLoginRequestWithBody(server, provider, "application/json", bodyReader)
+}
+
+// NewCompleteOIDCLoginRequestWithBody constructs an http.Request for the CompleteOIDCLogin method, with any body, and a specified content type
+func NewCompleteOIDCLoginRequestWithBody(server string, provider OIDCProviderID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider", provider, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/oidc/%s/callback", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewStartOIDCLoginRequest constructs an http.Request for the StartOIDCLogin method
+func NewStartOIDCLoginRequest(server string, provider OIDCProviderID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider", provider, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/oidc/%s/start", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewRequestPasswordRecoveryRequest calls the generic RequestPasswordRecovery builder with application/json body
 func NewRequestPasswordRecoveryRequest(server string, body RequestPasswordRecoveryJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -8756,6 +9261,46 @@ func NewRevokeSessionRequest(server string, sessionId string) (*http.Request, er
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewIssueAccessTokenRequest calls the generic IssueAccessToken builder with application/json body
+func NewIssueAccessTokenRequest(server string, body IssueAccessTokenJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewIssueAccessTokenRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewIssueAccessTokenRequestWithBody constructs an http.Request for the IssueAccessToken method, with any body, and a specified content type
+func NewIssueAccessTokenRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/tokens")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -12910,6 +13455,128 @@ func NewUpdateAdminUserRequestWithBody(server string, userId string, contentType
 	return req, nil
 }
 
+// NewListUserOIDCIdentitiesRequest constructs an http.Request for the ListUserOIDCIdentities method
+func NewListUserOIDCIdentitiesRequest(server string, userId OIDCUserID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "user_id", userId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/users/%s/oidc-identities", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewLinkUserOIDCIdentityRequest calls the generic LinkUserOIDCIdentity builder with application/json body
+func NewLinkUserOIDCIdentityRequest(server string, userId OIDCUserID, body LinkUserOIDCIdentityJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewLinkUserOIDCIdentityRequestWithBody(server, userId, "application/json", bodyReader)
+}
+
+// NewLinkUserOIDCIdentityRequestWithBody constructs an http.Request for the LinkUserOIDCIdentity method, with any body, and a specified content type
+func NewLinkUserOIDCIdentityRequestWithBody(server string, userId OIDCUserID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "user_id", userId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/users/%s/oidc-identities", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewUnlinkUserOIDCIdentityRequest constructs an http.Request for the UnlinkUserOIDCIdentity method
+func NewUnlinkUserOIDCIdentityRequest(server string, userId OIDCUserID, identityId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "user_id", userId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "identity_id", identityId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/users/%s/oidc-identities/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewRequestAdminUserPasswordResetRequest constructs an http.Request for the RequestAdminUserPasswordReset method
 func NewRequestAdminUserPasswordResetRequest(server string, userId string) (*http.Request, error) {
 	var err error
@@ -13411,6 +14078,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /auth/csrf (the `GetCSRFToken` operationId).
 	GetCSRFTokenWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCSRFTokenResponse, error)
 
+	// GetAccessTokenKeysWithResponse Read the public keys that verify access tokens.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /auth/jwks (the `GetAccessTokenKeys` operationId).
+	GetAccessTokenKeysWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccessTokenKeysResponse, error)
+
 	// LoginWithBodyWithResponse Authenticate with a pre-auth session and rotate its session state.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -13474,6 +14148,42 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /auth/mfa/verify (the `VerifyMFA` operationId).
 	VerifyMFAWithResponse(ctx context.Context, body VerifyMFAJSONRequestBody, reqEditors ...RequestEditorFn) (*VerifyMFAResponse, error)
 
+	// ListOIDCProvidersWithResponse List the providers people can sign in with.
+	//
+	// Available only when MODULES_ENABLED includes oidc; otherwise 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /auth/oidc/providers (the `ListOIDCProviders` operationId).
+	ListOIDCProvidersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListOIDCProvidersResponse, error)
+
+	// CompleteOIDCLoginWithBodyWithResponse Finish a sign-in with the code of the provider.
+	//
+	// Works once per state and only in the browser session that started. Never creates an account: the identity must be linked, or its address verified by the provider and equal to the address of an active account. An account with MFA still has to pass it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/oidc/{provider}/callback (the `CompleteOIDCLogin` operationId).
+	CompleteOIDCLoginWithBodyWithResponse(ctx context.Context, provider OIDCProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteOIDCLoginResponse, error)
+
+	// CompleteOIDCLoginWithResponse Finish a sign-in with the code of the provider.
+	//
+	// Works once per state and only in the browser session that started. Never creates an account: the identity must be linked, or its address verified by the provider and equal to the address of an active account. An account with MFA still has to pass it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/oidc/{provider}/callback (the `CompleteOIDCLogin` operationId).
+	CompleteOIDCLoginWithResponse(ctx context.Context, provider OIDCProviderID, body CompleteOIDCLoginJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteOIDCLoginResponse, error)
+
+	// StartOIDCLoginWithResponse Start a sign-in with a provider.
+	//
+	// Binds the sign-in to the anonymous session for ten minutes. Send the browser to the returned address; the provider sends it back to /login/oidc/{provider} of the Admin with a code and a state.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/oidc/{provider}/start (the `StartOIDCLogin` operationId).
+	StartOIDCLoginWithResponse(ctx context.Context, provider OIDCProviderID, reqEditors ...RequestEditorFn) (*StartOIDCLoginResponse, error)
+
 	// RequestPasswordRecoveryWithBodyWithResponse Request password recovery without revealing whether the account exists.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -13536,6 +14246,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /auth/sessions/{session_id} (the `RevokeSession` operationId).
 	RevokeSessionWithResponse(ctx context.Context, sessionId string, reqEditors ...RequestEditorFn) (*RevokeSessionResponse, error)
+
+	// IssueAccessTokenWithBodyWithResponse Trade a session or an API key for a short-lived access token.
+	//
+	// Available only when MODULES_ENABLED includes jwt; otherwise 404. The token lasts 15 minutes and is sent as "Authorization: Bearer <token>", without a cookie. It works on routes that check a permission it lists. A token cannot be traded for another one, and there are no refresh tokens. A caller with an API key sends the key as bearer instead of the cookie and CSRF token.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/tokens (the `IssueAccessToken` operationId).
+	IssueAccessTokenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*IssueAccessTokenResponse, error)
+
+	// IssueAccessTokenWithResponse Trade a session or an API key for a short-lived access token.
+	//
+	// Available only when MODULES_ENABLED includes jwt; otherwise 404. The token lasts 15 minutes and is sent as "Authorization: Bearer <token>", without a cookie. It works on routes that check a permission it lists. A token cannot be traded for another one, and there are no refresh tokens. A caller with an API key sends the key as bearer instead of the cookie and CSRF token.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/tokens (the `IssueAccessToken` operationId).
+	IssueAccessTokenWithResponse(ctx context.Context, body IssueAccessTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*IssueAccessTokenResponse, error)
 
 	// ResendIdentityVerificationWithBodyWithResponse Resend email verification without revealing whether an address is pending.
 	//
@@ -14494,6 +15222,36 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /users/{user_id} (the `UpdateAdminUser` operationId).
 	UpdateAdminUserWithResponse(ctx context.Context, userId string, body UpdateAdminUserJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAdminUserResponse, error)
 
+	// ListUserOIDCIdentitiesWithResponse List the provider identities that can sign in as a user.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /users/{user_id}/oidc-identities (the `ListUserOIDCIdentities` operationId).
+	ListUserOIDCIdentitiesWithResponse(ctx context.Context, userId OIDCUserID, reqEditors ...RequestEditorFn) (*ListUserOIDCIdentitiesResponse, error)
+
+	// LinkUserOIDCIdentityWithBodyWithResponse Let a provider identity sign in as a user.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /users/{user_id}/oidc-identities (the `LinkUserOIDCIdentity` operationId).
+	LinkUserOIDCIdentityWithBodyWithResponse(ctx context.Context, userId OIDCUserID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LinkUserOIDCIdentityResponse, error)
+
+	// LinkUserOIDCIdentityWithResponse Let a provider identity sign in as a user.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /users/{user_id}/oidc-identities (the `LinkUserOIDCIdentity` operationId).
+	LinkUserOIDCIdentityWithResponse(ctx context.Context, userId OIDCUserID, body LinkUserOIDCIdentityJSONRequestBody, reqEditors ...RequestEditorFn) (*LinkUserOIDCIdentityResponse, error)
+
+	// UnlinkUserOIDCIdentityWithResponse Stop a provider identity from signing in as a user.
+	//
+	// Sessions that are open already stay open.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /users/{user_id}/oidc-identities/{identity_id} (the `UnlinkUserOIDCIdentity` operationId).
+	UnlinkUserOIDCIdentityWithResponse(ctx context.Context, userId OIDCUserID, identityId openapi_types.UUID, reqEditors ...RequestEditorFn) (*UnlinkUserOIDCIdentityResponse, error)
+
 	// RequestAdminUserPasswordResetWithResponse Send a password-reset link and immediately invalidate the user's sessions.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -15216,6 +15974,68 @@ func (r GetCSRFTokenResponse) ContentType() string {
 	return ""
 }
 
+// GetAccessTokenKeysResponse200Headers the declared response headers of an HTTP 200 response for GetAccessTokenKeys
+type GetAccessTokenKeysResponse200Headers struct {
+	CacheControl *string
+}
+
+type GetAccessTokenKeysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AccessTokenKeys
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetAccessTokenKeysResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAccessTokenKeysResponse) GetJSON200() *AccessTokenKeys {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetAccessTokenKeysResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetAccessTokenKeysResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAccessTokenKeysResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAccessTokenKeysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAccessTokenKeysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAccessTokenKeysResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // LoginResponse200Headers the declared response headers of an HTTP 200 response for Login
 type LoginResponse200Headers struct {
 	CacheControl *string
@@ -15613,6 +16433,250 @@ func (r VerifyMFAResponse) ContentType() string {
 	return ""
 }
 
+type ListOIDCProvidersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OIDCProviderList
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListOIDCProvidersResponse) GetJSON200() *OIDCProviderList {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListOIDCProvidersResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ListOIDCProvidersResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ListOIDCProvidersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListOIDCProvidersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListOIDCProvidersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListOIDCProvidersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// CompleteOIDCLoginResponse200Headers the declared response headers of an HTTP 200 response for CompleteOIDCLogin
+type CompleteOIDCLoginResponse200Headers struct {
+	CacheControl *string
+	SetCookie    *string
+}
+
+// CompleteOIDCLoginResponse202Headers the declared response headers of an HTTP 202 response for CompleteOIDCLogin
+type CompleteOIDCLoginResponse202Headers struct {
+	CacheControl *string
+	SetCookie    *string
+}
+
+type CompleteOIDCLoginResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LoginAuthenticatedResponse
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *LoginMFAPendingResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *ErrorEnvelope
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *CompleteOIDCLoginResponse200Headers
+	// Headers202 the parsed response headers for an HTTP 202 response
+	Headers202 *CompleteOIDCLoginResponse202Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CompleteOIDCLoginResponse) GetJSON200() *LoginAuthenticatedResponse {
+	return r.JSON200
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r CompleteOIDCLoginResponse) GetJSON202() *LoginMFAPendingResponse {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CompleteOIDCLoginResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CompleteOIDCLoginResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CompleteOIDCLoginResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CompleteOIDCLoginResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CompleteOIDCLoginResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r CompleteOIDCLoginResponse) GetJSON502() *ErrorEnvelope {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r CompleteOIDCLoginResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CompleteOIDCLoginResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CompleteOIDCLoginResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CompleteOIDCLoginResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// StartOIDCLoginResponse200Headers the declared response headers of an HTTP 200 response for StartOIDCLogin
+type StartOIDCLoginResponse200Headers struct {
+	CacheControl *string
+}
+
+type StartOIDCLoginResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OIDCStart
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *ErrorEnvelope
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *StartOIDCLoginResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r StartOIDCLoginResponse) GetJSON200() *OIDCStart {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StartOIDCLoginResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r StartOIDCLoginResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartOIDCLoginResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r StartOIDCLoginResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r StartOIDCLoginResponse) GetJSON502() *ErrorEnvelope {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r StartOIDCLoginResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartOIDCLoginResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartOIDCLoginResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartOIDCLoginResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // RequestPasswordRecoveryResponse202Headers the declared response headers of an HTTP 202 response for RequestPasswordRecovery
 type RequestPasswordRecoveryResponse202Headers struct {
 	CacheControl *string
@@ -15967,6 +17031,89 @@ func (r RevokeSessionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RevokeSessionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// IssueAccessTokenResponse201Headers the declared response headers of an HTTP 201 response for IssueAccessToken
+type IssueAccessTokenResponse201Headers struct {
+	CacheControl *string
+}
+
+type IssueAccessTokenResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *AccessToken
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *IssueAccessTokenResponse201Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r IssueAccessTokenResponse) GetJSON201() *AccessToken {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r IssueAccessTokenResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r IssueAccessTokenResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r IssueAccessTokenResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r IssueAccessTokenResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r IssueAccessTokenResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r IssueAccessTokenResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r IssueAccessTokenResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r IssueAccessTokenResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r IssueAccessTokenResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -21933,6 +23080,199 @@ func (r UpdateAdminUserResponse) ContentType() string {
 	return ""
 }
 
+type ListUserOIDCIdentitiesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OIDCIdentityList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListUserOIDCIdentitiesResponse) GetJSON200() *OIDCIdentityList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListUserOIDCIdentitiesResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListUserOIDCIdentitiesResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListUserOIDCIdentitiesResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListUserOIDCIdentitiesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListUserOIDCIdentitiesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListUserOIDCIdentitiesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListUserOIDCIdentitiesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LinkUserOIDCIdentityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *OIDCIdentity
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r LinkUserOIDCIdentityResponse) GetJSON201() *OIDCIdentity {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r LinkUserOIDCIdentityResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r LinkUserOIDCIdentityResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r LinkUserOIDCIdentityResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r LinkUserOIDCIdentityResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r LinkUserOIDCIdentityResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r LinkUserOIDCIdentityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LinkUserOIDCIdentityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LinkUserOIDCIdentityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LinkUserOIDCIdentityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UnlinkUserOIDCIdentityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UnlinkUserOIDCIdentityResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UnlinkUserOIDCIdentityResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UnlinkUserOIDCIdentityResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r UnlinkUserOIDCIdentityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UnlinkUserOIDCIdentityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UnlinkUserOIDCIdentityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UnlinkUserOIDCIdentityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RequestAdminUserPasswordResetResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -22731,6 +24071,19 @@ func (c *ClientWithResponses) GetCSRFTokenWithResponse(ctx context.Context, reqE
 	return ParseGetCSRFTokenResponse(rsp)
 }
 
+// GetAccessTokenKeysWithResponse Read the public keys that verify access tokens.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /auth/jwks (the `GetAccessTokenKeys` operationId).
+func (c *ClientWithResponses) GetAccessTokenKeysWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccessTokenKeysResponse, error) {
+	rsp, err := c.GetAccessTokenKeys(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAccessTokenKeysResponse(rsp)
+}
+
 // LoginWithBodyWithResponse Authenticate with a pre-auth session and rotate its session state.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -22848,6 +24201,66 @@ func (c *ClientWithResponses) VerifyMFAWithResponse(ctx context.Context, body Ve
 	return ParseVerifyMFAResponse(rsp)
 }
 
+// ListOIDCProvidersWithResponse List the providers people can sign in with.
+//
+// Available only when MODULES_ENABLED includes oidc; otherwise 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /auth/oidc/providers (the `ListOIDCProviders` operationId).
+func (c *ClientWithResponses) ListOIDCProvidersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListOIDCProvidersResponse, error) {
+	rsp, err := c.ListOIDCProviders(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListOIDCProvidersResponse(rsp)
+}
+
+// CompleteOIDCLoginWithBodyWithResponse Finish a sign-in with the code of the provider.
+//
+// Works once per state and only in the browser session that started. Never creates an account: the identity must be linked, or its address verified by the provider and equal to the address of an active account. An account with MFA still has to pass it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/oidc/{provider}/callback (the `CompleteOIDCLogin` operationId).
+func (c *ClientWithResponses) CompleteOIDCLoginWithBodyWithResponse(ctx context.Context, provider OIDCProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteOIDCLoginResponse, error) {
+	rsp, err := c.CompleteOIDCLoginWithBody(ctx, provider, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompleteOIDCLoginResponse(rsp)
+}
+
+// CompleteOIDCLoginWithResponse Finish a sign-in with the code of the provider.
+//
+// Works once per state and only in the browser session that started. Never creates an account: the identity must be linked, or its address verified by the provider and equal to the address of an active account. An account with MFA still has to pass it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/oidc/{provider}/callback (the `CompleteOIDCLogin` operationId).
+func (c *ClientWithResponses) CompleteOIDCLoginWithResponse(ctx context.Context, provider OIDCProviderID, body CompleteOIDCLoginJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteOIDCLoginResponse, error) {
+	rsp, err := c.CompleteOIDCLogin(ctx, provider, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompleteOIDCLoginResponse(rsp)
+}
+
+// StartOIDCLoginWithResponse Start a sign-in with a provider.
+//
+// Binds the sign-in to the anonymous session for ten minutes. Send the browser to the returned address; the provider sends it back to /login/oidc/{provider} of the Admin with a code and a state.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/oidc/{provider}/start (the `StartOIDCLogin` operationId).
+func (c *ClientWithResponses) StartOIDCLoginWithResponse(ctx context.Context, provider OIDCProviderID, reqEditors ...RequestEditorFn) (*StartOIDCLoginResponse, error) {
+	rsp, err := c.StartOIDCLogin(ctx, provider, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartOIDCLoginResponse(rsp)
+}
+
 // RequestPasswordRecoveryWithBodyWithResponse Request password recovery without revealing whether the account exists.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -22963,6 +24376,36 @@ func (c *ClientWithResponses) RevokeSessionWithResponse(ctx context.Context, ses
 		return nil, err
 	}
 	return ParseRevokeSessionResponse(rsp)
+}
+
+// IssueAccessTokenWithBodyWithResponse Trade a session or an API key for a short-lived access token.
+//
+// Available only when MODULES_ENABLED includes jwt; otherwise 404. The token lasts 15 minutes and is sent as "Authorization: Bearer <token>", without a cookie. It works on routes that check a permission it lists. A token cannot be traded for another one, and there are no refresh tokens. A caller with an API key sends the key as bearer instead of the cookie and CSRF token.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/tokens (the `IssueAccessToken` operationId).
+func (c *ClientWithResponses) IssueAccessTokenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*IssueAccessTokenResponse, error) {
+	rsp, err := c.IssueAccessTokenWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseIssueAccessTokenResponse(rsp)
+}
+
+// IssueAccessTokenWithResponse Trade a session or an API key for a short-lived access token.
+//
+// Available only when MODULES_ENABLED includes jwt; otherwise 404. The token lasts 15 minutes and is sent as "Authorization: Bearer <token>", without a cookie. It works on routes that check a permission it lists. A token cannot be traded for another one, and there are no refresh tokens. A caller with an API key sends the key as bearer instead of the cookie and CSRF token.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/tokens (the `IssueAccessToken` operationId).
+func (c *ClientWithResponses) IssueAccessTokenWithResponse(ctx context.Context, body IssueAccessTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*IssueAccessTokenResponse, error) {
+	rsp, err := c.IssueAccessToken(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseIssueAccessTokenResponse(rsp)
 }
 
 // ResendIdentityVerificationWithBodyWithResponse Resend email verification without revealing whether an address is pending.
@@ -24720,6 +26163,60 @@ func (c *ClientWithResponses) UpdateAdminUserWithResponse(ctx context.Context, u
 	return ParseUpdateAdminUserResponse(rsp)
 }
 
+// ListUserOIDCIdentitiesWithResponse List the provider identities that can sign in as a user.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /users/{user_id}/oidc-identities (the `ListUserOIDCIdentities` operationId).
+func (c *ClientWithResponses) ListUserOIDCIdentitiesWithResponse(ctx context.Context, userId OIDCUserID, reqEditors ...RequestEditorFn) (*ListUserOIDCIdentitiesResponse, error) {
+	rsp, err := c.ListUserOIDCIdentities(ctx, userId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListUserOIDCIdentitiesResponse(rsp)
+}
+
+// LinkUserOIDCIdentityWithBodyWithResponse Let a provider identity sign in as a user.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /users/{user_id}/oidc-identities (the `LinkUserOIDCIdentity` operationId).
+func (c *ClientWithResponses) LinkUserOIDCIdentityWithBodyWithResponse(ctx context.Context, userId OIDCUserID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LinkUserOIDCIdentityResponse, error) {
+	rsp, err := c.LinkUserOIDCIdentityWithBody(ctx, userId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLinkUserOIDCIdentityResponse(rsp)
+}
+
+// LinkUserOIDCIdentityWithResponse Let a provider identity sign in as a user.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /users/{user_id}/oidc-identities (the `LinkUserOIDCIdentity` operationId).
+func (c *ClientWithResponses) LinkUserOIDCIdentityWithResponse(ctx context.Context, userId OIDCUserID, body LinkUserOIDCIdentityJSONRequestBody, reqEditors ...RequestEditorFn) (*LinkUserOIDCIdentityResponse, error) {
+	rsp, err := c.LinkUserOIDCIdentity(ctx, userId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLinkUserOIDCIdentityResponse(rsp)
+}
+
+// UnlinkUserOIDCIdentityWithResponse Stop a provider identity from signing in as a user.
+//
+// Sessions that are open already stay open.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /users/{user_id}/oidc-identities/{identity_id} (the `UnlinkUserOIDCIdentity` operationId).
+func (c *ClientWithResponses) UnlinkUserOIDCIdentityWithResponse(ctx context.Context, userId OIDCUserID, identityId openapi_types.UUID, reqEditors ...RequestEditorFn) (*UnlinkUserOIDCIdentityResponse, error) {
+	rsp, err := c.UnlinkUserOIDCIdentity(ctx, userId, identityId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUnlinkUserOIDCIdentityResponse(rsp)
+}
+
 // RequestAdminUserPasswordResetWithResponse Send a password-reset link and immediately invalidate the user's sessions.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -25390,6 +26887,59 @@ func ParseGetCSRFTokenResponse(rsp *http.Response) (*GetCSRFTokenResponse, error
 	return response, nil
 }
 
+// ParseGetAccessTokenKeysResponse parses an HTTP response from a GetAccessTokenKeysWithResponse call
+func ParseGetAccessTokenKeysResponse(rsp *http.Response) (*GetAccessTokenKeysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAccessTokenKeysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccessTokenKeys
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetAccessTokenKeysResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseLoginResponse parses an HTTP response from a LoginWithResponse call
 func ParseLoginResponse(rsp *http.Response) (*LoginResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -25763,6 +27313,232 @@ func ParseVerifyMFAResponse(rsp *http.Response) (*VerifyMFAResponse, error) {
 	return response, nil
 }
 
+// ParseListOIDCProvidersResponse parses an HTTP response from a ListOIDCProvidersWithResponse call
+func ParseListOIDCProvidersResponse(rsp *http.Response) (*ListOIDCProvidersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListOIDCProvidersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OIDCProviderList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCompleteOIDCLoginResponse parses an HTTP response from a CompleteOIDCLoginWithResponse call
+func ParseCompleteOIDCLoginResponse(rsp *http.Response) (*CompleteOIDCLoginResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CompleteOIDCLoginResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LoginAuthenticatedResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest LoginMFAPendingResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ErrorEnvelope
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers CompleteOIDCLoginResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 202:
+		var headers CompleteOIDCLoginResponse202Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers202 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseStartOIDCLoginResponse parses an HTTP response from a StartOIDCLoginWithResponse call
+func ParseStartOIDCLoginResponse(rsp *http.Response) (*StartOIDCLoginResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartOIDCLoginResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OIDCStart
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ErrorEnvelope
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers StartOIDCLoginResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseRequestPasswordRecoveryResponse parses an HTTP response from a RequestPasswordRecoveryWithResponse call
 func ParseRequestPasswordRecoveryResponse(rsp *http.Response) (*RequestPasswordRecoveryResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -26064,6 +27840,80 @@ func ParseRevokeSessionResponse(rsp *http.Response) (*RevokeSessionResponse, err
 		}
 		response.JSON409 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseIssueAccessTokenResponse parses an HTTP response from a IssueAccessTokenWithResponse call
+func ParseIssueAccessTokenResponse(rsp *http.Response) (*IssueAccessTokenResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &IssueAccessTokenResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest AccessToken
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers IssueAccessTokenResponse201Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers201 = &headers
 	}
 
 	return response, nil
@@ -30775,6 +32625,157 @@ func ParseUpdateAdminUserResponse(rsp *http.Response) (*UpdateAdminUserResponse,
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListUserOIDCIdentitiesResponse parses an HTTP response from a ListUserOIDCIdentitiesWithResponse call
+func ParseListUserOIDCIdentitiesResponse(rsp *http.Response) (*ListUserOIDCIdentitiesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListUserOIDCIdentitiesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OIDCIdentityList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLinkUserOIDCIdentityResponse parses an HTTP response from a LinkUserOIDCIdentityWithResponse call
+func ParseLinkUserOIDCIdentityResponse(rsp *http.Response) (*LinkUserOIDCIdentityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LinkUserOIDCIdentityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest OIDCIdentity
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUnlinkUserOIDCIdentityResponse parses an HTTP response from a UnlinkUserOIDCIdentityWithResponse call
+func ParseUnlinkUserOIDCIdentityResponse(rsp *http.Response) (*UnlinkUserOIDCIdentityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UnlinkUserOIDCIdentityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

@@ -13,10 +13,12 @@ import (
 	featureflagsmodule "github.com/korwlik23/go-api-starter/internal/modules/feature_flags"
 	identitymodule "github.com/korwlik23/go-api-starter/internal/modules/identity"
 	importexportmodule "github.com/korwlik23/go-api-starter/internal/modules/import_export"
+	jwtmodule "github.com/korwlik23/go-api-starter/internal/modules/jwt"
 	localizationmodule "github.com/korwlik23/go-api-starter/internal/modules/localization"
 	mediamodule "github.com/korwlik23/go-api-starter/internal/modules/media"
 	navigationmodule "github.com/korwlik23/go-api-starter/internal/modules/navigation"
 	notificationsmodule "github.com/korwlik23/go-api-starter/internal/modules/notifications"
+	oidcmodule "github.com/korwlik23/go-api-starter/internal/modules/oidc"
 	operationsmodule "github.com/korwlik23/go-api-starter/internal/modules/operations"
 	publishingmodule "github.com/korwlik23/go-api-starter/internal/modules/publishing"
 	searchmodule "github.com/korwlik23/go-api-starter/internal/modules/search"
@@ -44,6 +46,8 @@ func Modules() (*modular.Registry, error) {
 		searchmodule.Manifest(),
 		analyticsmodule.Manifest(),
 		importexportmodule.Manifest(),
+		oidcmodule.Manifest(),
+		jwtmodule.Manifest(),
 	})
 }
 
